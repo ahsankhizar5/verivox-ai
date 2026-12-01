@@ -19,6 +19,8 @@ export async function GET() {
   });
 }
 
+const VALID_SANDBOX_PRESETS = new Set(['ai_clone', 'voice_mimic', 'human_mic']);
+
 export async function POST(req: NextRequest) {
   const startMs = Date.now();
   const contentType = req.headers.get('content-type') || '';
@@ -28,17 +30,33 @@ export async function POST(req: NextRequest) {
     if (contentType.includes('multipart/form-data')) {
       const scanRes = await liveScanPost(req);
       const scanJson = await scanRes.json();
-      return NextResponse.json({
-        requestId: `vv_req_${Date.now().toString(36)}`,
-        apiVersion: '2026-11-v2.1',
-        latencyMs: Date.now() - startMs,
-        ...scanJson,
-      });
+      return NextResponse.json(
+        {
+          requestId: `vv_req_${Date.now().toString(36)}`,
+          apiVersion: '2026-11-v2.1',
+          latencyMs: Date.now() - startMs,
+          ...scanJson,
+        },
+        { status: scanRes.status }
+      );
     }
 
     // Support JSON interactive sandbox requests from /enterprise and /dashboard/api
     const body = await req.json().catch(() => ({}));
-    const preset = body.preset || 'ai_clone';
+    const preset = typeof body?.preset === 'string' && body.preset.trim()
+      ? body.preset.trim()
+      : 'ai_clone';
+
+    if (!VALID_SANDBOX_PRESETS.has(preset)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Invalid preset "${preset}". Supported presets: ai_clone, voice_mimic, human_mic.`,
+        },
+        { status: 400 }
+      );
+    }
+
     const isSpoof = preset !== 'human_mic';
 
     const confidence = isSpoof
