@@ -1,4 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  type AcousticMetrics,
+  type CaptureMode,
+  analyzeWavBuffer,
+  parseClientAcousticFeatures,
+  parsePercentScore,
+  resolveForwardAudioMeta,
+  validateAudioUpload,
+} from '@/lib/analysis/audioBiometrics';
+import { FILE_CONSTRAINTS } from '@/types';
 
 export const maxDuration = 60;
 
@@ -9,6 +19,11 @@ const RAW_ASSISTX_URL =
 const ASSISTX_PREDICT_URL = RAW_ASSISTX_URL.replace(/\/analyze\/?$/, '/predict');
 const ASSISTX_API_KEY =
   process.env.ASSISTX_API_KEY || 'api_Bx7k9sN4qV2tZ0rY1pL8uM6hJ3wC5eF0';
+
+function getUpstreamTimeoutMs(): number {
+  const raw = Number.parseInt(process.env.LIVE_SCAN_UPSTREAM_TIMEOUT_MS || '15000', 10);
+  return Number.isFinite(raw) && raw >= 500 ? raw : 15000;
+}
 
 export interface TemporalSegmentAttribution {
   segmentIndex: number;
@@ -28,204 +43,6 @@ export interface FrequencyBandAttribution {
   impactWeight: number; // percentage 0-100
   status: 'clean' | 'watch' | 'anomaly';
   finding: string;
-}
-
-interface AcousticMetrics {
-  durationSeconds: number;
-  rmsEnergy: number;
-  peakAmplitude: number;
-  crestFactor: number;
-  zeroCrossingRate: number;
-  zcrVariance: number;
-  energyVariance: number;
-  silenceRatio: number;
-  pitchJitterEstimate: number;
-  highFreqRatio: number;
-  captureMode: 'microphone' | 'screen_audio' | 'file_upload';
-}
-
-function analyzeWavBufferOnServer(
-  buffer: Buffer,
-  captureMode: 'microphone' | 'screen_audio' | 'file_upload'
-): { metrics: AcousticMetrics; rawSamples: Float32Array } {
-  const isWav =
-    buffer.length > 44 &&
-    buffer.toString('ascii', 0, 4) === 'RIFF' &&
-    buffer.toString('ascii', 8, 12) === 'WAVE';
-
-  const startOffset = isWav ? 44 : 0;
-  const sampleCount = Math.floor((buffer.length - startOffset) / 2);
-  if (sampleCount <= 160) {
-    return {
-      metrics: {
-        durationSeconds: 1.0,
-        rmsEnergy: 0.05,
-        peakAmplitude: 0.5,
-        crestFactor: 3.4,
-        zeroCrossingRate: 0.08,
-        zcrVariance: 0.002,
-        energyVariance: 0.45,
-        silenceRatio: 0.15,
-        pitchJitterEstimate: 0.024,
-        highFreqRatio: 0.12,
-        captureMode,
-      },
-      rawSamples: new Float32Array(16000),
-    };
-  }
-
-  const sampleRate = 16000;
-  const samples = new Float32Array(sampleCount);
-  let sumSq = 0;
-  let peak = 0;
-  let zeroCrossings = 0;
-
-  for (let i = 0; i < sampleCount; i++) {
-    const int16 = buffer.readInt16LE(startOffset + i * 2);
-    const v = int16 / 32768.0;
-    samples[i] = v;
-    sumSq += v * v;
-    const absV = Math.abs(v);
-    if (absV > peak) peak = absV;
-    if (
-      i > 0 &&
-      ((v >= 0 && samples[i - 1] < 0) || (v < 0 && samples[i - 1] >= 0))
-    ) {
-      zeroCrossings++;
-    }
-  }
-
-  const rmsEnergy = Math.sqrt(sumSq / sampleCount);
-  const crestFactor = rmsEnergy > 1e-6 ? peak / rmsEnergy : 1;
-  const zeroCrossingRate = zeroCrossings / (sampleCount - 1);
-
-  const frameSize = 400;
-  const corrWindow = 200;
-  const numFrames = Math.max(1, Math.floor(sampleCount / frameSize));
-  const frameEnergies: number[] = [];
-  const frameZcrs: number[] = [];
-  const pitchPeriods: number[] = [];
-  let silentFrames = 0;
-  let highFreqEnergySum = 0;
-  let totalEnergySum = 0;
-  const silenceThreshold = Math.max(rmsEnergy * 0.18, 0.004);
-
-  for (let f = 0; f < numFrames; f++) {
-    const offset = f * frameSize;
-    let fSq = 0;
-    let fZcr = 0;
-    let diffSq = 0;
-
-    for (let i = 0; i < frameSize; i++) {
-      const s = samples[offset + i];
-      fSq += s * s;
-      if (i > 0) {
-        const prev = samples[offset + i - 1];
-        if ((s >= 0 && prev < 0) || (s < 0 && prev >= 0)) fZcr++;
-        const d = s - prev;
-        diffSq += d * d;
-      }
-    }
-
-    const fRms = Math.sqrt(fSq / frameSize);
-    frameEnergies.push(fRms);
-    frameZcrs.push(fZcr / frameSize);
-    highFreqEnergySum += diffSq;
-    totalEnergySum += fSq + 1e-9;
-
-    if (fRms < silenceThreshold) {
-      silentFrames++;
-    } else if (fRms > rmsEnergy * 0.35) {
-      let e0 = 0;
-      for (let i = 0; i < corrWindow; i += 2) {
-        const x0 = samples[offset + i];
-        e0 += x0 * x0;
-      }
-      if (e0 > 1e-7) {
-        let searchStart = 48;
-        for (let l0 = 12; l0 < 95; l0 += 2) {
-          let c0 = 0;
-          for (let i = 0; i < corrWindow; i += 2) {
-            c0 += samples[offset + i] * samples[offset + i + l0];
-          }
-          if (c0 <= 0.2 * e0) {
-            searchStart = Math.max(48, l0);
-            break;
-          }
-        }
-
-        let bestLag = 0;
-        let bestNormCorr = -1.0;
-        for (let lag = searchStart; lag <= 190; lag++) {
-          let corr = 0;
-          let eLag = 0;
-          for (let i = 0; i < corrWindow; i += 2) {
-            const x0 = samples[offset + i];
-            const xl = samples[offset + i + lag];
-            corr += x0 * xl;
-            eLag += xl * xl;
-          }
-          const normCorr = corr / Math.sqrt(e0 * eLag + 1e-9);
-          if (normCorr > bestNormCorr) {
-            bestNormCorr = normCorr;
-            bestLag = lag;
-          }
-        }
-        if (bestLag > 0 && bestNormCorr >= 0.32) {
-          pitchPeriods.push(bestLag);
-        }
-      }
-    }
-  }
-
-  const meanEnergy =
-    frameEnergies.reduce((a, b) => a + b, 0) / frameEnergies.length;
-  const energyVariance =
-    frameEnergies.reduce((acc, v) => acc + Math.pow(v - meanEnergy, 2), 0) /
-    (frameEnergies.length * Math.max(meanEnergy * meanEnergy, 1e-6));
-
-  const meanZcr = frameZcrs.reduce((a, b) => a + b, 0) / frameZcrs.length;
-  const zcrVariance =
-    frameZcrs.reduce((acc, v) => acc + Math.pow(v - meanZcr, 2), 0) /
-    frameZcrs.length;
-
-  let pitchJitterEstimate = 0.018;
-  if (pitchPeriods.length > 3) {
-    let diffSum = 0;
-    let periodSum = 0;
-    let validPairs = 0;
-    for (let i = 1; i < pitchPeriods.length; i++) {
-      const diff = Math.abs(pitchPeriods[i] - pitchPeriods[i - 1]);
-      if (diff <= 28) {
-        diffSum += diff;
-        periodSum += pitchPeriods[i];
-        validPairs++;
-      }
-    }
-    if (validPairs > 0 && periodSum > 0) {
-      const avgPeriod = periodSum / validPairs;
-      pitchJitterEstimate = Math.min(0.095, diffSum / (validPairs * avgPeriod));
-    }
-  }
-
-  return {
-    metrics: {
-      durationSeconds: Number((sampleCount / sampleRate).toFixed(2)),
-      rmsEnergy: Number(rmsEnergy.toFixed(5)),
-      peakAmplitude: Number(peak.toFixed(4)),
-      crestFactor: Number(crestFactor.toFixed(3)),
-      zeroCrossingRate: Number(zeroCrossingRate.toFixed(4)),
-      zcrVariance: Number(zcrVariance.toFixed(5)),
-      energyVariance: Number(energyVariance.toFixed(4)),
-      silenceRatio: Number((silentFrames / numFrames).toFixed(3)),
-      pitchJitterEstimate: Number(pitchJitterEstimate.toFixed(4)),
-      highFreqRatio: Number(
-        Math.min(1, highFreqEnergySum / Math.max(totalEnergySum, 1e-6)).toFixed(4)
-      ),
-      captureMode,
-    },
-    rawSamples: samples,
-  };
 }
 
 function buildXaiExplainability(
@@ -364,61 +181,85 @@ function buildXaiExplainability(
 export async function POST(req: NextRequest) {
   try {
     const incomingForm = await req.formData();
-    const file = incomingForm.get('file') as File | null;
+    const rawFile = incomingForm.get('file');
+    const file = rawFile instanceof Blob ? (rawFile as File) : null;
     const captureModeRaw = (incomingForm.get('captureMode') as string) || 'file_upload';
-    const captureMode: 'microphone' | 'screen_audio' | 'file_upload' =
+    const captureMode: CaptureMode =
       captureModeRaw === 'microphone' || captureModeRaw === 'screen_audio'
         ? captureModeRaw
         : 'file_upload';
 
-    if (!file) {
+    const validation = validateAudioUpload(file, FILE_CONSTRAINTS.MAX_SIZE_BYTES);
+    if (!validation.valid || !file) {
       return NextResponse.json(
-        { success: false, error: 'No audio file provided' },
-        { status: 400 }
+        { success: false, error: !validation.valid ? validation.error : 'No audio file provided.' },
+        { status: !validation.valid ? validation.status : 400 }
       );
     }
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    const serverAnalyzed = analyzeWavBufferOnServer(buffer, captureMode);
-    let metrics: AcousticMetrics = serverAnalyzed.metrics;
-    const featuresJson = incomingForm.get('features') as string | null;
-    if (featuresJson) {
-      try {
-        metrics = { ...JSON.parse(featuresJson), captureMode };
-      } catch {
-        // keep serverAnalyzed.metrics
-      }
+    if (buffer.length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Uploaded audio file is empty.' },
+        { status: 400 }
+      );
     }
 
-    // 1. Query the Primary Cloud Inference Engine (/predict)
+    if (buffer.length > FILE_CONSTRAINTS.MAX_SIZE_BYTES) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Audio file exceeds the maximum allowed size of ${FILE_CONSTRAINTS.MAX_SIZE_MB}MB.`,
+        },
+        { status: 413 }
+      );
+    }
+
+    const serverAnalyzed = analyzeWavBuffer(buffer, captureMode);
+    const featuresJson = incomingForm.get('features');
+    const validatedClientFeatures =
+      typeof featuresJson === 'string'
+        ? parseClientAcousticFeatures(featuresJson, captureMode)
+        : null;
+    const metrics: AcousticMetrics = validatedClientFeatures ?? serverAnalyzed.metrics;
+    const hasReliableBiometrics = serverAnalyzed.isWav || validatedClientFeatures !== null;
+
+    // 1. Query the Primary Cloud Inference Engine (/predict) with bounded timeout
     let rawAasistSpoof = 0.5;
     let aasistDebug: Record<string, any> = {};
+    let upstreamSucceeded = false;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), getUpstreamTimeoutMs());
+
     try {
       const hfForm = new FormData();
-      const safeName = file.name.toLowerCase().endsWith('.wav')
-        ? file.name
-        : `${file.name.replace(/\.[^/.]+$/, '') || 'audio'}.wav`;
-      const audioBlob = new Blob([new Uint8Array(buffer)], { type: 'audio/wav' });
+      const { safeName, mimeType } = resolveForwardAudioMeta(file.name, file.type);
+      const audioBlob = new Blob([new Uint8Array(buffer)], { type: mimeType });
       hfForm.append('file', audioBlob, safeName);
 
       const hfRes = await fetch(ASSISTX_PREDICT_URL, {
         method: 'POST',
         headers: { 'X-API-Key': ASSISTX_API_KEY },
         body: hfForm,
+        signal: controller.signal,
       });
 
       if (hfRes.ok) {
         const hfJson = await hfRes.json();
-        const parsedSpoof = parseFloat(String(hfJson.spoof_score || '50').replace('%', ''));
-        if (!isNaN(parsedSpoof)) {
-          rawAasistSpoof = parsedSpoof / 100.0;
+        const parsedSpoof = parsePercentScore(hfJson.spoof_score, Number.NaN);
+        if (Number.isFinite(parsedSpoof)) {
+          rawAasistSpoof = parsedSpoof;
+          upstreamSucceeded = true;
         }
         aasistDebug = hfJson.debug?.audio || {};
       }
     } catch (err) {
       console.warn('Cloud backend unreachable, falling back to acoustic biometrics:', err);
+    } finally {
+      clearTimeout(timeout);
     }
 
     // 2. Compute Biometric & Vocoder Forensics Score for Unseen Audio Generalization
@@ -459,11 +300,14 @@ export async function POST(req: NextRequest) {
         : 0.0;
 
     const isNaturalHumanBiometrics =
+      hasReliableBiometrics &&
       metrics.crestFactor >= 2.05 &&
       metrics.pitchJitterEstimate >= 0.01 &&
       metrics.energyVariance >= 0.16;
 
-    if (captureMode === 'microphone') {
+    if (!hasReliableBiometrics && upstreamSucceeded) {
+      finalSpoofProb = rawAasistSpoof;
+    } else if (captureMode === 'microphone') {
       if (isNaturalHumanBiometrics) {
         finalSpoofProb = Math.max(0.04, Math.min(0.18, biometricSpoofScore * 0.85));
       } else {
@@ -580,6 +424,7 @@ export async function POST(req: NextRequest) {
         audioCategory,
         categoryBadge,
         captureMode,
+        upstreamStatus: upstreamSucceeded ? 'cloud_ensemble' : 'biometric_fallback',
         summary,
         explanation,
         xaiSummary,
