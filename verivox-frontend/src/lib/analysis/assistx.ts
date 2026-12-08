@@ -6,15 +6,9 @@ import {
   parsePercentScore,
   resolveForwardAudioMeta,
 } from '@/lib/analysis/audioBiometrics';
+import { getAssistXConfig, type AssistXConfig } from '@/lib/analysis/assistxConfig';
 
-const RAW_ASSISTX_URL =
-  process.env.ASSISTX_API_URL ?? 'https://ahsankhizar-assist-x-backend.hf.space/predict';
-const ASSISTX_PREDICT_URL = RAW_ASSISTX_URL.replace(/\/analyze\/?$/, '/predict');
-const ASSISTX_ANALYZE_URL =
-  process.env.ASSISTX_API_URL_ANALYZE ??
-  RAW_ASSISTX_URL.replace(/\/predict\/?$/, '/analyze');
-const ASSISTX_API_KEY =
-  process.env.ASSISTX_API_KEY ?? 'api_Bx7k9sN4qV2tZ0rY1pL8uM6hJ3wC5eF0';
+export { getAssistXConfig, type AssistXConfig };
 
 export interface ParsedResponse {
   isSpoof: boolean;
@@ -148,9 +142,14 @@ async function doAnalysis(
 
   let rawJson: Record<string, unknown> = {};
   try {
-    const response = await fetch(ASSISTX_PREDICT_URL, {
+    const { predictUrl, apiKey } = getAssistXConfig();
+    const headers: Record<string, string> = {};
+    if (apiKey) {
+      headers['X-API-Key'] = apiKey;
+    }
+    const response = await fetch(predictUrl, {
       method: 'POST',
-      headers: { 'X-API-Key': ASSISTX_API_KEY },
+      headers,
       body: formData,
       signal: controller.signal,
     });
@@ -258,9 +257,14 @@ async function doAnalyze(
 
   let rawJson: Record<string, unknown>;
   try {
-    const response = await fetch(ASSISTX_ANALYZE_URL, {
+    const { analyzeUrl, apiKey } = getAssistXConfig();
+    const headers: Record<string, string> = {};
+    if (apiKey) {
+      headers['X-API-Key'] = apiKey;
+    }
+    const response = await fetch(analyzeUrl, {
       method: 'POST',
-      headers: { 'X-API-Key': ASSISTX_API_KEY },
+      headers,
       body: formData,
       signal: controller.signal,
     });

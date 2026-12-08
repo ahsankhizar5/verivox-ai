@@ -9,16 +9,9 @@ import {
   validateAudioUpload,
 } from '@/lib/analysis/audioBiometrics';
 import { FILE_CONSTRAINTS } from '@/types';
+import { getAssistXConfig } from '@/lib/analysis/assistxConfig';
 
 export const maxDuration = 60;
-
-const RAW_ASSISTX_URL =
-  process.env.ASSISTX_API_URL ||
-  'https://ahsankhizar-assist-x-backend.hf.space/predict';
-
-const ASSISTX_PREDICT_URL = RAW_ASSISTX_URL.replace(/\/analyze\/?$/, '/predict');
-const ASSISTX_API_KEY =
-  process.env.ASSISTX_API_KEY || 'api_Bx7k9sN4qV2tZ0rY1pL8uM6hJ3wC5eF0';
 
 function getUpstreamTimeoutMs(): number {
   const raw = Number.parseInt(process.env.LIVE_SCAN_UPSTREAM_TIMEOUT_MS || '15000', 10);
@@ -240,9 +233,15 @@ export async function POST(req: NextRequest) {
       const audioBlob = new Blob([new Uint8Array(buffer)], { type: mimeType });
       hfForm.append('file', audioBlob, safeName);
 
-      const hfRes = await fetch(ASSISTX_PREDICT_URL, {
+      const { predictUrl, apiKey } = getAssistXConfig();
+      const headers: Record<string, string> = {};
+      if (apiKey) {
+        headers['X-API-Key'] = apiKey;
+      }
+
+      const hfRes = await fetch(predictUrl, {
         method: 'POST',
-        headers: { 'X-API-Key': ASSISTX_API_KEY },
+        headers,
         body: hfForm,
         signal: controller.signal,
       });

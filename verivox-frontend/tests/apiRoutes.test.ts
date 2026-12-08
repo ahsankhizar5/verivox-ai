@@ -4,9 +4,11 @@ import { NextRequest } from 'next/server';
 import { POST as liveScanPost } from '@/app/api/live-scan/route';
 import { GET as verifyGet, POST as verifyPost } from '@/app/api/v1/verify/route';
 import { GET as proxyImageGet } from '@/app/api/proxy-image/route';
+import { getAssistXConfig } from '@/lib/analysis/assistx';
 
 const originalFetch = globalThis.fetch;
 const originalTimeoutEnv = process.env.LIVE_SCAN_UPSTREAM_TIMEOUT_MS;
+const originalApiKeyEnv = process.env.ASSISTX_API_KEY;
 
 function makeSmallWavBytes(): Buffer {
   const sampleRate = 16000;
@@ -40,6 +42,68 @@ afterEach(() => {
   } else {
     process.env.LIVE_SCAN_UPSTREAM_TIMEOUT_MS = originalTimeoutEnv;
   }
+  if (originalApiKeyEnv === undefined) {
+    delete process.env.ASSISTX_API_KEY;
+  } else {
+    process.env.ASSISTX_API_KEY = originalApiKeyEnv;
+  }
+});
+
+describe('getAssistXConfig security hardening', () => {
+  it('returns null apiKey when ASSISTX_API_KEY is unset or blank and contains no hardcoded secret', () => {
+    const unsetCfg = getAssistXConfig({} as NodeJS.ProcessEnv);
+    assert.equal(unsetCfg.apiKey, null);
+    assert.equal(
+      unsetCfg.predictUrl,
+      'https://ahsankhizar-assist-x-backend.hf.space/predict'
+    );
+    assert.equal(
+      unsetCfg.analyzeUrl,
+      'https://ahsankhizar-assist-x-backend.hf.space/analyze'
+    );
+
+    const blankCfg = getAssistXConfig({ ASSISTX_API_KEY: '   ' } as unknown as NodeJS.ProcessEnv);
+    assert.equal(blankCfg.apiKey, null);
+
+    const customCfg = getAssistXConfig({
+      ASSISTX_API_URL: 'https://custom-engine.example.com/analyze',
+      ASSISTX_API_KEY: '  live_secret_token  ',
+    } as unknown as NodeJS.ProcessEnv);
+    assert.equal(customCfg.predictUrl, 'https://custom-engine.example.com/predict');
+    assert.equal(customCfg.analyzeUrl, 'https://custom-engine.example.com/analyze');
+    assert.equal(customCfg.apiKey, 'live_secret_token');
+  });
+
+  it('omits X-API-Key header and falls back cleanly without throwing 500 when ASSISTX_API_KEY is unset', async () => {
+    delete process.env.ASSISTX_API_KEY;
+    let capturedHeaders: HeadersInit | undefined;
+
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedHeaders = init?.headers;
+      return new Response(JSON.stringify({ detail: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    const form = new FormData();
+    form.append('file', new File([new Uint8Array(makeSmallWavBytes())], 'mic.wav', { type: 'audio/wav' }));
+    form.append('captureMode', 'microphone');
+
+    const res = await liveScanPost(
+      new NextRequest('http://localhost:3000/api/live-scan', {
+        method: 'POST',
+        body: form,
+      })
+    );
+
+    assert.equal(res.status, 200);
+    const headerRecord = (capturedHeaders ?? {}) as Record<string, string>;
+    assert.equal(headerRecord['X-API-Key'], undefined);
+    const json = await res.json();
+    assert.equal(json.success, true);
+    assert.equal(json.data.upstreamStatus, 'biometric_fallback');
+  });
 });
 
 describe('POST /api/live-scan', () => {

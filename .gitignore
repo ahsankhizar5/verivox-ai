@@ -33,6 +33,9 @@ exp_result/
 !verivox-frontend/public/VeriVox-Extension.zip
 lime_graph.png
 .agents/
+.stitch/
+.superpowers/
+docs/superpowers/
 .git-basat/
 **/.git-basat/
 prototypes.html
