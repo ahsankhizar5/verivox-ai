@@ -37,6 +37,8 @@ SPACE_SECRET_KEYS = [
     "API_SECRET_KEY",
     "CONFIG_PATH",
     "MODEL_DEVICE",
+    "PRIMARY_ENGINE_MODE",
+    "SECONDARY_MODEL_ID",
     "LIME_NUM_CHUNKS",
     "LIME_NUM_SAMPLES",
     "MAX_PREDICT_WINDOWS",
@@ -108,8 +110,10 @@ def collect_space_secrets(root: Path) -> dict[str, str]:
 
     secrets.setdefault("CONFIG_PATH", "config/AASIST.conf")
     secrets.setdefault("MODEL_DEVICE", "cpu")
-    secrets.setdefault("LIME_NUM_CHUNKS", "20")
-    secrets.setdefault("LIME_NUM_SAMPLES", "20")
+    secrets.setdefault("PRIMARY_ENGINE_MODE", "wav2vec2")
+    secrets.setdefault("SECONDARY_MODEL_ID", "MelodyMachine/Deepfake-audio-detection-V2")
+    secrets.setdefault("LIME_NUM_CHUNKS", "8")
+    secrets.setdefault("LIME_NUM_SAMPLES", "12")
     secrets.setdefault("MAX_PREDICT_WINDOWS", "2")
     secrets.setdefault("PREDICT_TOP_K", "3")
     secrets.setdefault("CM_SCORE_THRESHOLD", "2.2389912605285645")

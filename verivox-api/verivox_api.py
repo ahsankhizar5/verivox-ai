@@ -293,7 +293,18 @@ async def root():
 
 @app.get("/healthz")
 async def healthz():
-    return {"status": "ok", "analyzer_loaded": hasattr(app.state, "analyzer")}
+    analyzer = getattr(app.state, "analyzer", None)
+    return {
+        "status": "ok",
+        "analyzer_loaded": analyzer is not None,
+        "primary_engine": getattr(analyzer, "primary_engine_mode", None),
+        "wav2vec2_loaded": bool(
+            analyzer is not None and getattr(analyzer, "w2v_model", None) is not None
+        ),
+        "aasist_loaded": bool(
+            analyzer is not None and getattr(analyzer, "model", None) is not None
+        ),
+    }
 
 
 async def save_upload_to_temp(file: UploadFile) -> tuple[str, dict]:
