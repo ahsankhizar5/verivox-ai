@@ -25,18 +25,18 @@ export async function POST(request: NextRequest) {
 
       let user = await UserModel.findOne({ email: normalizedEmail });
 
-      // Auto-provision default founder & judge demo accounts if not yet in DB
+      // Auto-provision default founder & sandbox demo accounts if not yet in DB
       if (
         !user &&
         (normalizedEmail === 'demo@verivox.studio' ||
           normalizedEmail === 'ahsan@verivox.studio' ||
-          normalizedEmail === 'demo_judge@verivox.studio')
+          normalizedEmail === 'sandbox@verivox.studio')
       ) {
         user = await UserModel.create({
           email: normalizedEmail,
           passwordHash: password,
-          firstName: normalizedEmail.startsWith('ahsan') ? 'Ahsan' : 'Expo',
-          lastName: normalizedEmail.startsWith('ahsan') ? 'Khizar' : 'Judge',
+          firstName: normalizedEmail.startsWith('ahsan') ? 'Ahsan' : 'Sandbox',
+          lastName: normalizedEmail.startsWith('ahsan') ? 'Khizar' : 'Analyst',
           role: 'free',
           plan: 'premium',
           status: 'active',

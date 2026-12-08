@@ -66,7 +66,7 @@ import numpy as np
 from AASIST import Model
 
 with open("AASIST.conf", "r", encoding="utf-8") as f:
- cfg = json.load(f)
+    cfg = json.load(f)
 
 model = Model(cfg["model_config"])
 state = torch.load("best.pth", map_location="cpu")
@@ -76,16 +76,16 @@ model.eval()
 wav, sr = sf.read("sample_16k.wav", dtype="float32")
 assert sr == 16000, "Resample input audio to 16 kHz mono first"
 
-target_len = cfg["model_config"]["nb_samp"] # 64600 samples
+target_len = cfg["model_config"]["nb_samp"]  # 64600 samples
 if len(wav) < target_len:
- wav = np.tile(wav, int(target_len / len(wav)) + 1)[:target_len]
+    wav = np.tile(wav, int(target_len / len(wav)) + 1)[:target_len]
 else:
- wav = wav[:target_len]
+    wav = wav[:target_len]
 
-x = torch.tensor(wav[None:], dtype=torch.float32)
+x = torch.tensor(wav[None, :], dtype=torch.float32)
 with torch.no_grad():
- _, logits = model(x)
- cm_score = float(logits[0, 1].item())
+    _, logits = model(x)
+    cm_score = float(logits[0, 1].item())
 
 # Calibrated ASVspoof threshold: 2.23899
 verdict = "bonafide" if cm_score >= 2.238991 else "spoof"

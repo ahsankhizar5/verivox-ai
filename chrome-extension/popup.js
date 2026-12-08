@@ -1,4 +1,4 @@
-const API_URL = 'https://www.verivox.studio/api/live-scan';
+const API_URL = 'https://verivox.studio/api/live-scan';
 
 let currentMode = 'screen_audio';
 let isRecording = false;
@@ -71,7 +71,7 @@ function stopStream() {
   }
   isRecording = false;
   barEls.forEach((b) => {
-    b.style.height = '22%';
+    b.style.transform = 'scaleY(0.22)';
     b.classList.remove('live');
   });
 }
@@ -149,7 +149,8 @@ function beginRecording(stream, mode) {
       analyser.getByteFrequencyData(data);
       barEls.forEach((b, i) => {
         const val = data[i % data.length] || 0;
-        b.style.height = Math.max(18, Math.round((val / 255) * 95)) + '%';
+        const ratio = Math.max(0.18, Math.min(1, Math.round((val / 255) * 95) / 100));
+        b.style.transform = `scaleY(${ratio})`;
         b.classList.add('live');
       });
       animId = requestAnimationFrame(loop);
@@ -263,9 +264,9 @@ function renderResult(data) {
   const realPct = (data.bonafideScore * 100).toFixed(1) + '%';
   const fakePct = (data.spoofScore * 100).toFixed(1) + '%';
   document.getElementById('res-real').textContent = realPct;
-  document.getElementById('bar-real').style.width = realPct;
+  document.getElementById('bar-real').style.transform = `scaleX(${Math.max(0.02, data.bonafideScore)})`;
   document.getElementById('res-fake').textContent = fakePct;
-  document.getElementById('bar-fake').style.width = fakePct;
+  document.getElementById('bar-fake').style.transform = `scaleX(${Math.max(0.02, data.spoofScore)})`;
 
   const grid = document.getElementById('xai-grid');
   grid.innerHTML = '';

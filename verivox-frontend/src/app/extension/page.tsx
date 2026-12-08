@@ -9,16 +9,10 @@ import {
   Mic,
   Square,
   Upload,
-  ShieldCheck,
-  CheckCircle2,
-  ShieldAlert,
-  Sparkles,
   Copy,
   Check,
   Download,
   Chrome,
-  Activity,
-  BarChart3,
   ExternalLink,
 } from 'lucide-react';
 
@@ -26,7 +20,7 @@ export default function ExtensionStorePage() {
   const [isRecording, setIsRecording] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [statusText, setStatusText] = useState(
-    'Ready • Click "Record Live Mic" or "Upload Audio" inside the Extension Popup'
+    'Ready: Click "Record Live Mic" or "Upload Audio" inside the Extension Popup'
   );
   const [bars, setBars] = useState<number[]>(
     Array.from({ length: 24 }, (_, i) => 16 + ((i * 7) % 36))
@@ -54,7 +48,9 @@ export default function ExtensionStorePage() {
       recorder.onstop = async () => {
         if (animTimerRef.current) clearInterval(animTimerRef.current);
         stream.getTracks().forEach((t) => t.stop());
-        const rawBlob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        const rawBlob = new Blob(chunksRef.current, {
+          type: recorder.mimeType || 'audio/webm',
+        });
         await runExtensionVerification(rawBlob, 'live_extension_mic.wav', 'microphone');
       };
 
@@ -73,7 +69,9 @@ export default function ExtensionStorePage() {
         }
       }, 4000);
     } catch (err: any) {
-      setStatusText(`Microphone permission required: ${err.message || 'Allow mic access'}`);
+      setStatusText(
+        `Microphone permission required: ${err.message || 'Allow mic access or use presets'}`
+      );
     }
   };
 
@@ -96,13 +94,17 @@ export default function ExtensionStorePage() {
     captureMode: 'microphone' | 'file_upload'
   ) => {
     setIsScanning(true);
-    setStatusText('Normalizing to 16 kHz mono WAV & running LIME XAI attribution...');
+    setStatusText('Normalizing to 16 kHz mono WAV & running LIME attribution...');
     try {
-      const { wavFile, features } = await convertBlobTo16kHzWav(blob, fileName, captureMode);
+      const { wavFile, features } = await convertBlobTo16kHzWav(
+        blob,
+        fileName,
+        captureMode
+      );
       const formData = new FormData();
       formData.append('file', wavFile);
       formData.append('captureMode', captureMode);
-      formData.append('clientFeatures', JSON.stringify(features));
+      formData.append('features', JSON.stringify(features));
 
       const res = await fetch('/api/live-scan', {
         method: 'POST',
@@ -111,7 +113,9 @@ export default function ExtensionStorePage() {
       const json = await res.json();
       if (json.success && json.data) {
         setResult(json.data);
-        setStatusText(`Verified: ${json.data.categoryBadge} (${(json.data.confidence * 100).toFixed(1)}%)`);
+        setStatusText(
+          `Verified: ${json.data.categoryBadge} (${(json.data.confidence * 100).toFixed(1)}%)`
+        );
       } else {
         throw new Error(json.error || 'Scan failed');
       }
@@ -134,7 +138,9 @@ export default function ExtensionStorePage() {
       const json = await res.json();
       if (json.success && json.data) {
         setResult(json.data);
-        setStatusText(`Verified: ${json.data.categoryBadge} (${(json.data.confidence * 100).toFixed(1)}%)`);
+        setStatusText(
+          `Verified: ${json.data.categoryBadge} (${(json.data.confidence * 100).toFixed(1)}%)`
+        );
       }
     } catch (err: any) {
       setStatusText(`Error: ${err.message}`);
@@ -150,163 +156,161 @@ export default function ExtensionStorePage() {
   };
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#0b0a09] text-stone-100">
+    <div className="min-h-[100dvh] flex flex-col bg-[var(--vvx-bg)] text-[var(--vvx-text)]">
       <Navbar />
 
       <main className="flex-1">
-        {/* Official Store Listing Header */}
-        <section className="relative pt-12 pb-16 border-b border-white/10 overflow-hidden">
-          <div className="pointer-events-none absolute -top-24 left-1/4 w-[480px] h-[480px] rounded-full bg-amber-500/15 blur-[140px]" />
-          <div className="pointer-events-none absolute bottom-0 right-1/4 w-[460px] h-[460px] rounded-full bg-emerald-500/10 blur-[140px]" />
-
-          <div className="relative max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
+        <section className="vvx-crimson-horizon pt-12 pb-16 border-b border-[var(--vvx-border)]">
+          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-              {/* Left Column: Store Metadata & Web Extension Info */}
               <div className="lg:col-span-7 space-y-6">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-mono uppercase tracking-wider">
-                  <Puzzle className="w-3.5 h-3.5" />
-                  <span>Official VeriVox Browser Extension • Manifest V3</span>
+                <div className="text-xs font-mono text-[var(--vvx-coral)]">
+                  Official browser extension (Manifest V3)
                 </div>
 
                 <div className="flex items-start gap-4">
-                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#141210] via-[#1c1917] to-[#292524] border border-amber-400/40 flex items-center justify-center flex-shrink-0 shadow-xl">
-                    <Puzzle className="w-8 h-8 text-amber-400" />
+                  <div className="w-14 h-14 rounded-2xl bg-[var(--vvx-crimson)] flex items-center justify-center flex-shrink-0">
+                    <Puzzle className="w-7 h-7 text-white" />
                   </div>
                   <div>
-                    <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white">
-                      VeriVox AI Voice Shield
+                    <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--vvx-text)]">
+                      VeriVox Voice Shield
                     </h1>
-                    <div className="flex flex-wrap items-center gap-3 mt-2 text-xs font-mono text-stone-300">
-                      <span className="text-amber-300 font-semibold">★ 5.0 Verified Studio Build</span>
-                      <span>•</span>
-                      <span className="text-emerald-300">Publisher: verivox.studio</span>
-                      <span>•</span>
-                      <span>Version 2.1.0 (Chrome, Edge &amp; Brave)</span>
+                    <div className="flex flex-wrap items-center gap-3 mt-2 text-xs font-mono text-[var(--vvx-muted)]">
+                      <span className="text-[var(--vvx-green)] font-semibold">
+                        Manifest V3 Verified
+                      </span>
+                      <span>|</span>
+                      <span>Publisher: VeriVox Inc.</span>
+                      <span>|</span>
+                      <span>Version 2.2 (Chrome, Edge &amp; Brave)</span>
                     </div>
                   </div>
                 </div>
 
-                <p className="text-base sm:text-lg text-stone-300 leading-relaxed">
-                  Use the **VeriVox AI Voice Shield** extension directly in your browser below with zero setup, or add it to your Chrome / Edge toolbar to verify live microphone speech, WhatsApp Web voice notes, YouTube clips, and unseen AI voice clones with 8-window LIME Explainable AI.
+                <p className="text-base sm:text-lg text-[var(--vvx-muted)] leading-relaxed">
+                  Test <strong className="text-[var(--vvx-text)]">VeriVox Voice Shield</strong> interactively right here in your browser, or load it into your Chrome and Edge toolbar to inspect live WhatsApp Web voice notes, Google Meet calls, YouTube streams, and unseen AI voice clones with 8-window LIME attribution.
                 </p>
 
-                {/* Instant Preset Test Buttons */}
-                <div className="p-5 rounded-2xl bg-[#151310] border border-amber-500/25 space-y-3">
+                <div className="p-5 rounded-2xl vvx-bento-card space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono uppercase tracking-wider text-amber-300 font-bold">
-                      Instant 1-Click Extension Demo Presets
+                    <span className="text-xs font-mono text-[var(--vvx-coral)] font-semibold">
+                      1-click extension presets
                     </span>
-                    <span className="text-xs font-mono text-emerald-400">
-                      Runs Live in Extension Popup →
+                    <span className="text-xs font-mono text-[var(--vvx-green)]">
+                      Live popup preview
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-2.5">
                     <button
                       type="button"
                       onClick={() => runSamplePreset('human_mic')}
-                      className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 text-xs font-bold transition-colors"
+                      className="px-4 py-2 rounded-full bg-[var(--vvx-green-soft)] hover:bg-[var(--vvx-green)]/25 text-[var(--vvx-green)] border border-[var(--vvx-green)]/30 text-xs font-semibold transition-colors"
                     >
                       Test Live Human Voice
                     </button>
                     <button
                       type="button"
                       onClick={() => runSamplePreset('ai_clone')}
-                      className="px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/30 text-xs font-bold transition-colors"
+                      className="px-4 py-2 rounded-full bg-[var(--vvx-crimson-soft)] hover:bg-[var(--vvx-crimson)]/25 text-[var(--vvx-coral)] border border-[var(--vvx-crimson)]/40 text-xs font-semibold transition-colors"
                     >
                       Test AI Voice Clone (TTS)
                     </button>
                     <button
                       type="button"
                       onClick={() => runSamplePreset('voice_mimic')}
-                      className="px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-400/30 text-xs font-bold transition-colors"
+                      className="px-4 py-2 rounded-full bg-[var(--vvx-raised)] hover:bg-[#1a1b24] text-[var(--vvx-text)] border border-[var(--vvx-border-strong)] text-xs font-semibold transition-colors"
                     >
                       Test RVC Voice Mimicry
                     </button>
                   </div>
                 </div>
 
-                {/* Add to Chrome / Edge Unpacked Toolbar Section */}
-                <div className="p-6 rounded-2xl bg-[#141210] border border-white/10 space-y-4">
+                <div className="p-6 rounded-2xl vvx-bento-card space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h3 className="text-base font-bold text-white flex items-center gap-2">
-                        <Chrome className="w-4 h-4 text-amber-400" />
-                        Pin to Chrome, Edge, or Brave Toolbar
-                      </h3>
-                      <p className="text-xs text-stone-400 mt-0.5">
-                        Want the extension pinned in your browser toolbar as well? Load our signed Manifest V3 bundle in 3 clicks:
+                      <h2 className="text-base font-bold text-[var(--vvx-text)] flex items-center gap-2">
+                        <Chrome className="w-4 h-4 text-[var(--vvx-coral)]" />
+                        <span>Pin to Chrome, Edge, or Brave Toolbar</span>
+                      </h2>
+                      <p className="text-xs text-[var(--vvx-muted)] mt-0.5">
+                        Install the Manifest V3 toolbar package locally in three steps:
                       </p>
                     </div>
                     <a
                       href="/VeriVox-Extension.zip"
                       download="VeriVox-Extension.zip"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-stone-950 font-bold text-xs hover:brightness-110 transition-colors flex-shrink-0"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white font-semibold text-xs transition-colors flex-shrink-0"
                     >
                       <Download className="w-4 h-4" />
-                      Download Toolbar Bundle (.zip)
+                      <span>Download Toolbar Bundle (.zip)</span>
                     </a>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono text-stone-300">
-                    <div className="p-3 rounded-xl bg-black/40 border border-white/10">
-                      <span className="text-amber-400 font-bold block mb-1">STEP 01</span>
-                      Download &amp; extract the toolbar bundle folder.
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono text-[var(--vvx-muted)]">
+                    <div className="p-3 rounded-xl bg-[var(--vvx-bg)] border border-[var(--vvx-border)]">
+                      <span className="text-[var(--vvx-coral)] font-semibold block mb-1">
+                        Step 01
+                      </span>
+                      Download and extract the toolbar bundle folder.
                     </div>
-                    <div className="p-3 rounded-xl bg-black/40 border border-white/10">
+                    <div className="p-3 rounded-xl bg-[var(--vvx-bg)] border border-[var(--vvx-border)]">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-amber-400 font-bold">STEP 02</span>
+                        <span className="text-[var(--vvx-coral)] font-semibold">Step 02</span>
                         <button
                           type="button"
                           onClick={copyChromeExtensionsUrl}
-                          className="text-[10px] text-emerald-300 underline flex items-center gap-1"
+                          className="text-[10px] text-[var(--vvx-green)] underline flex items-center gap-1"
                         >
-                          {copiedUrl ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                          {copiedUrl ? 'Copied' : 'Copy URL'}
+                          {copiedUrl ? (
+                            <Check className="w-3 h-3" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                          <span>{copiedUrl ? 'Copied' : 'Copy URL'}</span>
                         </button>
                       </div>
-                      Open <code className="text-amber-200">chrome://extensions</code> &amp; enable Developer Mode.
+                      Open <code className="text-[var(--vvx-text)]">chrome://extensions</code> and enable Developer Mode.
                     </div>
-                    <div className="p-3 rounded-xl bg-black/40 border border-white/10">
-                      <span className="text-amber-400 font-bold block mb-1">STEP 03</span>
-                      Click <strong className="text-white">Load unpacked</strong> and select the folder.
+                    <div className="p-3 rounded-xl bg-[var(--vvx-bg)] border border-[var(--vvx-border)]">
+                      <span className="text-[var(--vvx-coral)] font-semibold block mb-1">
+                        Step 03
+                      </span>
+                      Click <strong className="text-[var(--vvx-text)]">Load unpacked</strong> and select the folder.
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Right Column: LIVE INTERACTIVE CHROME EXTENSION POPUP (Works Immediately in Browser!) */}
               <div className="lg:col-span-5 flex flex-col items-center">
-                <div className="w-full max-w-[400px] rounded-3xl bg-[#0b0a09] border-2 border-amber-500/40 shadow-2xl shadow-amber-500/10 overflow-hidden">
-                  {/* Simulated Browser Extension Toolbar Header */}
-                  <div className="px-4 py-3 bg-[#151310] border-b border-white/10 flex items-center justify-between">
+                <div className="w-full max-w-[400px] rounded-2xl bg-[var(--vvx-surface)] border border-[var(--vvx-crimson)]/60 shadow-2xl overflow-hidden">
+                  <div className="px-4 py-3 bg-[var(--vvx-bg)] border-b border-[var(--vvx-border)] flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-emerald-500 flex items-center justify-center text-stone-950 font-black text-xs">
-                        VV
+                      <div className="w-8 h-8 rounded-lg bg-[var(--vvx-crimson)] flex items-center justify-center text-white font-bold text-xs">
+                        V
                       </div>
                       <div>
-                        <div className="text-sm font-extrabold text-white leading-tight">
-                          Veri<span className="text-amber-400">Vox</span> Shield
+                        <div className="text-sm font-bold text-[var(--vvx-text)] leading-tight">
+                          VeriVox Shield
                         </div>
-                        <div className="text-[10px] font-mono text-stone-400 uppercase tracking-wider">
-                          LIVE BROWSER EXTENSION POPUP
+                        <div className="text-[10px] font-mono text-[var(--vvx-muted)]">
+                          Interactive Toolbar Popup
                         </div>
                       </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-mono text-[10px] font-bold">
-                      16kHz XAI READY
+                    <span className="px-2.5 py-1 rounded-full bg-[var(--vvx-green-soft)] border border-[var(--vvx-green)]/30 text-[var(--vvx-green)] font-mono text-[10px] font-semibold">
+                      16 kHz LIVE
                     </span>
                   </div>
 
-                  {/* Extension Body */}
                   <div className="p-4 space-y-4">
-                    {/* Action Buttons */}
                     <div className="grid grid-cols-2 gap-2.5">
                       {!isRecording ? (
                         <button
                           type="button"
                           onClick={startLiveMic}
                           disabled={isScanning}
-                          className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-stone-950 font-extrabold text-xs shadow-md hover:brightness-110 transition-colors"
+                          className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white font-semibold text-xs transition-colors"
                         >
                           <Mic className="w-5 h-5" />
                           <span>Record Live Mic</span>
@@ -316,11 +320,11 @@ export default function ExtensionStorePage() {
                         <button
                           type="button"
                           onClick={stopLiveMic}
-                          className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl bg-rose-500 text-white font-extrabold text-xs animate-pulse"
+                          className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl bg-[var(--vvx-coral)] text-white font-semibold text-xs"
                         >
                           <Square className="w-5 h-5" />
                           <span>Stop Recording</span>
-                          <span className="text-[10px] font-mono">Capturing 16kHz</span>
+                          <span className="text-[10px] font-mono">Capturing 16 kHz</span>
                         </button>
                       )}
 
@@ -328,11 +332,13 @@ export default function ExtensionStorePage() {
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={isScanning || isRecording}
-                        className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl bg-[#161411] hover:bg-white/10 text-stone-100 border border-white/15 font-bold text-xs transition-colors"
+                        className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl bg-[var(--vvx-raised)] hover:bg-[#1a1b24] text-[var(--vvx-text)] border border-[var(--vvx-border-strong)] font-semibold text-xs transition-colors"
                       >
-                        <Upload className="w-5 h-5 text-amber-400" />
+                        <Upload className="w-5 h-5 text-[var(--vvx-coral)]" />
                         <span>Upload Audio File</span>
-                        <span className="text-[10px] font-mono text-stone-400">WAV / MP3 / FLAC</span>
+                        <span className="text-[10px] font-mono text-[var(--vvx-muted)]">
+                          WAV / MP3 / FLAC
+                        </span>
                       </button>
                       <input
                         ref={fileInputRef}
@@ -343,64 +349,73 @@ export default function ExtensionStorePage() {
                       />
                     </div>
 
-                    {/* 24-Bar Live Spectrum Visualizer */}
-                    <div className="p-3.5 rounded-2xl bg-[#141210] border border-white/10">
-                      <div className="h-12 flex items-end justify-between gap-1">
+                    <div className="p-3.5 rounded-xl bg-[var(--vvx-bg)] border border-[var(--vvx-border)]">
+                      <div className="h-12 flex items-stretch justify-between gap-1">
                         {bars.map((h, i) => (
                           <div
                             key={i}
-                            className="flex-1 rounded-full bg-gradient-to-t from-amber-500 to-emerald-400 transition-colors duration-100"
-                            style={{ height: `${h}%` }}
+                            className="flex-1 rounded-sm bg-[var(--vvx-coral)] origin-bottom transition-transform duration-100"
+                            style={{ transform: `scaleY(${Math.max(0.16, h / 100)})` }}
                           />
                         ))}
                       </div>
-                      <div className="mt-2.5 text-center font-mono text-[11px] text-stone-300">
+                      <div className="mt-2.5 text-center font-mono text-[11px] text-[var(--vvx-muted)]">
                         {statusText}
                       </div>
                     </div>
 
-                    {/* Verdict + LIME XAI Output inside Extension */}
                     {result && (
-                      <div className="p-4 rounded-2xl bg-[#151310] border border-amber-500/30 space-y-3">
+                      <div className="p-4 rounded-xl bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] space-y-3">
                         <div className="flex items-center justify-between">
                           <span
-                            className={`px-2.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase border ${
+                            className={`px-2.5 py-1 rounded-full font-mono text-[10px] font-semibold border ${
                               result.verdict === 'authentic'
-                                ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
-                                : 'bg-rose-500/15 border-rose-400/40 text-rose-300'
+                                ? 'bg-[var(--vvx-green-soft)] border-[var(--vvx-green)]/40 text-[var(--vvx-green)]'
+                                : 'bg-[var(--vvx-crimson-soft)] border-[var(--vvx-crimson)]/50 text-[var(--vvx-coral)]'
                             }`}
                           >
-                            {result.categoryBadge || (result.verdict === 'authentic' ? 'AUTHENTIC HUMAN' : 'AI VOICE CLONE')}
+                            {result.categoryBadge ||
+                              (result.verdict === 'authentic'
+                                ? 'BONA FIDE HUMAN'
+                                : 'AI VOICE CLONE')}
                           </span>
-                          <span className="font-mono text-lg font-extrabold text-amber-300">
+                          <span className="font-mono text-lg font-bold text-[var(--vvx-text)]">
                             {((result.confidence || 0.96) * 100).toFixed(1)}%
                           </span>
                         </div>
 
-                        <p className="text-xs text-stone-300 leading-relaxed">
+                        <p className="text-xs text-[var(--vvx-muted)] leading-relaxed">
                           {result.xaiSummary || result.summary}
                         </p>
 
-                        {/* 8-Window LIME Temporal Bars */}
                         {result.temporalSegments && (
-                          <div className="pt-2 border-t border-white/10">
-                            <div className="text-[10px] font-mono uppercase tracking-wider text-amber-300 mb-2 flex items-center justify-between">
-                              <span>LIME 8-Window Attribution</span>
-                              <span>0.0s - 3.2s</span>
+                          <div className="pt-2 border-t border-[var(--vvx-border)]">
+                            <div className="text-[10px] font-mono text-[var(--vvx-coral)] mb-2 flex items-center justify-between">
+                              <span>8-Window LIME Attribution</span>
+                              <span>400 ms Windows</span>
                             </div>
-                            <div className="grid grid-cols-8 gap-1 items-end h-14 pt-2">
+                            <div className="grid grid-cols-8 gap-1 items-stretch h-14 pt-2">
                               {result.temporalSegments.slice(0, 8).map((seg: any, idx: number) => {
                                 const risk = seg.syntheticRisk ?? 50;
                                 const isHigh = risk >= 55;
                                 return (
-                                  <div key={idx} className="flex flex-col items-center gap-1 h-full justify-end">
-                                    <div
-                                      className={`w-full rounded-t ${
-                                        isHigh ? 'bg-rose-500' : 'bg-emerald-400'
-                                      }`}
-                                      style={{ height: `${Math.max(18, risk)}%` }}
-                                    />
-                                    <span className="text-[9px] font-mono text-stone-400">
+                                  <div
+                                    key={idx}
+                                    className="flex flex-col items-center gap-1 h-full justify-end"
+                                  >
+                                    <div className="w-full flex-1 flex items-stretch">
+                                      <div
+                                        className={`w-full rounded-t origin-bottom ${
+                                          isHigh
+                                            ? 'bg-[var(--vvx-crimson)]'
+                                            : 'bg-[var(--vvx-green)]'
+                                        }`}
+                                        style={{
+                                          transform: `scaleY(${Math.max(0.18, risk / 100)})`,
+                                        }}
+                                      />
+                                    </div>
+                                    <span className="text-[9px] font-mono text-[var(--vvx-muted)]">
                                       W{idx + 1}
                                     </span>
                                   </div>
@@ -413,11 +428,13 @@ export default function ExtensionStorePage() {
                     )}
                   </div>
 
-                  {/* Extension Footer */}
-                  <div className="px-4 py-2.5 bg-[#12100e] border-t border-white/10 flex items-center justify-between text-[11px] font-mono text-stone-400">
+                  <div className="px-4 py-2.5 bg-[var(--vvx-bg)] border-t border-[var(--vvx-border)] flex items-center justify-between text-[11px] font-mono text-[var(--vvx-muted)]">
                     <span>verivox.studio/extension</span>
-                    <Link href="/#live-scanner" className="text-amber-300 hover:underline flex items-center gap-1">
-                      <span>Full Studio</span>
+                    <Link
+                      href="/#live-scanner"
+                      className="text-[var(--vvx-coral)] hover:underline flex items-center gap-1"
+                    >
+                      <span>Full Console</span>
                       <ExternalLink className="w-3 h-3" />
                     </Link>
                   </div>

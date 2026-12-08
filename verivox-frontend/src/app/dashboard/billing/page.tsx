@@ -144,7 +144,7 @@ export default function BillingPage() {
                 </Badge>
               </div>
               <h2 className="text-2xl font-bold text-white">
-                {currentPlan === 'free' && 'Expo Preview Plan ($0 / month)'}
+                {currentPlan === 'free' && 'Developer Sandbox Plan ($0 / month)'}
                 {currentPlan === 'premium' && 'Pro Analyst Plan ($49 / month)'}
                 {currentPlan === 'enterprise' && 'Enterprise API Plan ($299 / month)'}
               </h2>
@@ -223,7 +223,7 @@ export default function BillingPage() {
                 Upcoming Commercial Plans
               </h2>
               <p className="text-xs text-stone-300">
-                VeriVox is currently free during our Expo showcase. Higher-volume plans below are available via early access.
+                Explore higher-volume Growth and Enterprise plans below for production KYC and SIP stream workloads.
               </p>
             </div>
             <Badge variant="warning" size="sm">ROADMAP</Badge>

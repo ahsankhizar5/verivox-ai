@@ -83,7 +83,7 @@ export default function LoginPage() {
     setIsDemoLoading(true);
     try {
       await login('demo@verivox.studio', 'VeriVox2026!');
-      toast.success('Signed in with Expo Judge Demo Account!', 'Welcome to VeriVox');
+      toast.success('Signed in with Developer Sandbox Account!', 'Welcome to VeriVox');
     } catch (err: any) {
       toast.error(err.message || 'Demo login failed', 'Login Error');
     } finally {
@@ -171,11 +171,11 @@ export default function LoginPage() {
               Welcome back
             </h2>
             <p className="text-sm text-stone-300">
-              Sign in to your VeriVox studio account or use 1-Click Judge Demo Access.
+              Sign in to your VeriVox workspace or launch 1-Click Developer Sandbox Access.
             </p>
           </div>
 
-          {/* 1-Click Judge / Demo Access Button */}
+          {/* 1-Click Sandbox Access Button */}
           <div className="mb-5">
             <button
               type="button"
@@ -189,7 +189,7 @@ export default function LoginPage() {
                 </div>
                 <div>
                   <div className="text-xs font-bold text-amber-300 uppercase tracking-wider font-mono">
-                    Instant Expo &amp; Judge Access
+                    Instant Developer Sandbox
                   </div>
                   <div className="text-xs text-stone-300">
                     1-Click Sign In (demo@verivox.studio)

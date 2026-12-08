@@ -12,7 +12,9 @@
 
 [Launch Live Scanner](https://verivox.studio/#live-scanner) | [REST API Sandbox](https://verivox.studio/enterprise) | [Acoustic Research](https://verivox.studio/research) | [Hugging Face Weights](https://huggingface.co/ahsankhizar/verivox-aasist-x) | [Kaggle Model](https://www.kaggle.com/models/ahsankhizar1/verivox-aasist-x)
 
-</div>![VeriVox Crimson Velocity Web Platform](docs/assets/verivox-web-crimson-bento.png)
+</div>
+
+![VeriVox Crimson Velocity Web Platform](docs/assets/verivox-web-crimson-bento.png)
 
 ## Why We Built VeriVox
 
@@ -75,7 +77,7 @@ verivox-ai/
 │ ├── src/app/page.tsx # Crimson Velocity Dark Bento storefront & 1-click sample scanner
 │ ├── src/app/enterprise/ # Interactive REST /api/v1/verify playground & SDK snippets
 │ ├── src/app/research/ # 4-stage pipeline docs & ASVspoof 2019 LA breakdown
-│ ├── src/app/api/live-scan/ #Wav2Vec2 cloud fusion + local glottal DSP + 8-window LIME
+│ ├── src/app/api/live-scan/ # Wav2Vec2 cloud fusion + local glottal DSP + 8-window LIME
 │ ├── src/app/api/v1/verify/ # Public REST verification endpoint (multipart file & JSON presets)
 │ ├── public/ # Signed VeriVox-Native-v2.2.apk (2.39 MB) & VeriVox-Extension.zip
 │ └── tests/ # 23 Node unit & security tests (SSRF, WAV chunking, config hardening)
@@ -112,18 +114,18 @@ curl -X POST https://verivox.studio/api/v1/verify \
 
 ```json
 {
- "success": true
- "requestId": "vv_req_mxf3huay"
- "apiVersion": "2026-11-v2.1"
- "latencyMs": 42
- "data": {
- "verdict": "spoofed"
- "predictedLabel": "spoof"
- "confidence": 0.991
- "spoofScore": 0.991
- "bonafideScore": 0.009
- "audioCategory": "AI Voice Clone / Neural TTS (Zero-Shot Profile)"
- }
+  "success": true,
+  "requestId": "vv_req_mxf3huay",
+  "apiVersion": "2026-11-v2.1",
+  "latencyMs": 42,
+  "data": {
+    "verdict": "spoofed",
+    "predictedLabel": "spoof",
+    "confidence": 0.991,
+    "spoofScore": 0.991,
+    "bonafideScore": 0.009,
+    "audioCategory": "AI Voice Clone / Neural TTS (Zero-Shot Profile)"
+  }
 }
 ```
 
@@ -149,11 +151,11 @@ ASSISTX_API_KEY=your_space_api_secret
 
 ```bash
 cd verivox-api
-python -m venv.venv
-venv/Scripts/pip install --index-url https://download.pytorch.org/whl/cpu torch==2.3.1
-venv/Scripts/pip install -r requirements.txt httpx
-venv/Scripts/python -m unittest discover -s tests -p "test_*.py"
-venv/Scripts/uvicorn verivox_api:app --host 0.0.0.0 --port 7860
+python -m venv .venv
+.venv/Scripts/pip install --index-url https://download.pytorch.org/whl/cpu torch==2.3.1
+.venv/Scripts/pip install -r requirements.txt httpx
+.venv/Scripts/python -m unittest discover -s tests -p "test_*.py"
+.venv/Scripts/uvicorn verivox_api:app --host 0.0.0.0 --port 7860
 ```
 
 ### 3. Browser Shield & Native Android Client
