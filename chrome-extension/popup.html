@@ -2,23 +2,42 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>VeriVox AI Extension</title>
+  <title>VeriVox Voice Shield</title>
   <style>
+    :root {
+      --vvx-bg: #070709;
+      --vvx-surface: #0E0F13;
+      --vvx-raised: #121318;
+      --vvx-border: #22232D;
+      --vvx-crimson: #C82814;
+      --vvx-crimson-hover: #DC351E;
+      --vvx-coral: #FF6B4A;
+      --vvx-green: #4ADE80;
+      --vvx-text: #F4F4F6;
+      --vvx-muted: #A1A1AA;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      overflow-x: clip;
+      background: var(--vvx-bg);
+      color: var(--vvx-text);
+    }
     body {
       width: 390px;
       min-height: 510px;
-      background: #0B0A09;
-      color: #FAF8F5;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       padding: 16px;
+    }
+    :focus-visible {
+      outline: 2px solid var(--vvx-coral);
+      outline-offset: 2px;
     }
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding-bottom: 12px;
-      border-bottom: 1px solid rgba(245, 158, 11, 0.22);
+      border-bottom: 1px solid var(--vvx-border);
       margin-bottom: 14px;
     }
     .brand {
@@ -26,64 +45,58 @@
       align-items: center;
       gap: 8px;
       font-weight: 800;
-      font-size: 16px;
+      font-size: 15px;
       letter-spacing: -0.02em;
     }
     .brand-icon {
       width: 28px;
       height: 28px;
       border-radius: 8px;
-      background: linear-gradient(135deg, #1c1917, #292524);
-      border: 1px solid rgba(245, 158, 11, 0.4);
+      background: var(--vvx-crimson);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #FBBF24;
-      font-weight: 900;
+      color: #FFFFFF;
+      font-weight: 800;
       font-size: 13px;
-    }
-    .brand span {
-      background: linear-gradient(90deg, #FBBF24, #10B981);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
     }
     .status-pill {
       font-family: monospace;
       font-size: 10px;
       padding: 3px 8px;
       border-radius: 999px;
-      background: rgba(16, 185, 129, 0.14);
-      color: #34D399;
-      border: 1px solid rgba(16, 185, 129, 0.3);
+      background: rgba(74, 222, 128, 0.14);
+      color: var(--vvx-green);
+      border: 1px solid rgba(74, 222, 128, 0.32);
     }
     .tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 6px;
-      background: #141210;
+      background: var(--vvx-surface);
       padding: 4px;
       border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--vvx-border);
       margin-bottom: 14px;
     }
     .tab-btn {
       background: transparent;
-      color: #A8A29E;
+      color: var(--vvx-muted);
       border: none;
       padding: 8px 6px;
       border-radius: 8px;
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
-      transition: all 0.15s;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
     .tab-btn.active {
-      background: linear-gradient(90deg, #FBBF24, #F59E0B);
-      color: #0B0A09;
+      background: var(--vvx-crimson);
+      color: #FFFFFF;
     }
     .card {
-      background: #141210;
-      border: 1px solid rgba(245, 158, 11, 0.2);
+      background: var(--vvx-surface);
+      border: 1px solid var(--vvx-border);
       border-radius: 16px;
       padding: 16px;
       text-align: center;
@@ -93,18 +106,18 @@
       font-size: 15px;
       font-weight: 700;
       margin-bottom: 6px;
-      color: #FFFFFF;
+      color: var(--vvx-text);
     }
     .card p {
       font-size: 12px;
-      color: #A8A29E;
+      color: var(--vvx-muted);
       line-height: 1.45;
       margin-bottom: 14px;
     }
     .bars {
       height: 52px;
-      background: #0B0A09;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: var(--vvx-bg);
+      border: 1px solid var(--vvx-border);
       border-radius: 10px;
       padding: 8px 10px;
       display: flex;
@@ -116,42 +129,45 @@
     .bar {
       flex: 1;
       height: 22%;
-      border-radius: 4px;
-      background: #292524;
-      transition: height 0.08s ease;
+      border-radius: 3px;
+      background: #22232D;
+      transition: background-color 0.12s ease, opacity 0.12s ease;
     }
     .bar.live {
-      background: linear-gradient(180deg, #FBBF24, #10B981);
+      background: var(--vvx-coral);
     }
     .primary-btn {
       width: 100%;
       padding: 11px 16px;
-      border-radius: 11px;
+      border-radius: 999px;
       border: none;
       font-size: 12px;
-      font-weight: 800;
+      font-weight: 700;
       cursor: pointer;
-      background: linear-gradient(90deg, #FBBF24, #F59E0B, #EA580C);
-      color: #0B0A09;
-      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.22);
+      background: var(--vvx-crimson);
+      color: #FFFFFF;
+      transition: background-color 0.15s ease;
+    }
+    .primary-btn:hover {
+      background: var(--vvx-crimson-hover);
     }
     .stop-btn {
       width: 100%;
       padding: 11px 16px;
-      border-radius: 11px;
+      border-radius: 999px;
       border: none;
       font-size: 12px;
-      font-weight: 800;
+      font-weight: 700;
       cursor: pointer;
-      background: linear-gradient(90deg, #F43F5E, #EA580C);
+      background: var(--vvx-coral);
       color: #FFFFFF;
     }
     .result-box {
       display: none;
-      background: #141210;
+      background: var(--vvx-surface);
       border-radius: 16px;
       padding: 14px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid var(--vvx-border);
       margin-bottom: 12px;
     }
     .verdict-pill {
@@ -183,8 +199,8 @@
       margin-top: 10px;
     }
     .xai-cell {
-      background: #0B0A09;
-      border: 1px solid rgba(255,255,255,0.08);
+      background: var(--vvx-bg);
+      border: 1px solid var(--vvx-border);
       border-radius: 8px;
       padding: 6px;
       text-align: center;
@@ -195,16 +211,16 @@
       display: block;
       text-align: center;
       font-size: 11px;
-      color: #FBBF24;
+      color: var(--vvx-coral);
       text-decoration: none;
       margin-top: 8px;
       font-family: monospace;
     }
     .error-msg {
       display: none;
-      background: rgba(244, 63, 94, 0.15);
-      border: 1px solid rgba(244, 63, 94, 0.35);
-      color: #FDA4AF;
+      background: rgba(200, 40, 20, 0.16);
+      border: 1px solid rgba(200, 40, 20, 0.45);
+      color: #FECACA;
       padding: 8px 10px;
       border-radius: 10px;
       font-size: 11px;
@@ -216,9 +232,9 @@
   <div class="header">
     <div class="brand">
       <div class="brand-icon">V</div>
-      <div>Veri<span>Vox</span> Studio</div>
+      <div>VeriVox Shield</div>
     </div>
-    <span class="status-pill">XAI LIVE</span>
+    <span class="status-pill">16 kHz LIVE</span>
   </div>
 
   <div class="tabs">
@@ -231,7 +247,7 @@
 
   <div class="card" id="capture-card">
     <h3 id="mode-title">Capture Active Browser Tab Audio</h3>
-    <p id="mode-desc">Verify audio playing right now on YouTube, WhatsApp Web, TikTok, or any browser tab.</p>
+    <p id="mode-desc">Verify live audio streams on WhatsApp Web, Google Meet, YouTube, or any browser tab.</p>
 
     <div class="bars" id="bars-container"></div>
 
@@ -241,35 +257,35 @@
 
   <div class="result-box" id="result-box">
     <span class="verdict-pill" id="res-badge">VERIFIED</span>
-    <div style="font-size:15px; font-weight:800; color:#FFF;" id="res-category">Authentic Voice</div>
-    <div style="font-size:11px; color:#D6D3D1; margin-top:3px;" id="res-summary"></div>
+    <div style="font-size:15px; font-weight:800; color:#F4F4F6;" id="res-category">Authentic Voice</div>
+    <div style="font-size:11px; color:#A1A1AA; margin-top:3px;" id="res-summary"></div>
 
     <div class="meter-row">
-      <div style="display:flex; justify-content:space-between; color:#34D399;">
-        <span>AUTHENTIC HUMAN</span>
+      <div style="display:flex; justify-content:space-between; color:#4ADE80;">
+        <span>BONA FIDE HUMAN</span>
         <span id="res-real">0%</span>
       </div>
       <div class="meter-bar">
-        <div id="bar-real" style="height:100%; width:0%; background:#10B981;"></div>
+        <div id="bar-real" style="height:100%; width:0%; background:#4ADE80;"></div>
       </div>
 
-      <div style="display:flex; justify-content:space-between; color:#FB7185;">
+      <div style="display:flex; justify-content:space-between; color:#FF6B4A;">
         <span>SYNTHETIC / AI CLONE</span>
         <span id="res-fake">0%</span>
       </div>
       <div class="meter-bar">
-        <div id="bar-fake" style="height:100%; width:0%; background:#F43F5E;"></div>
+        <div id="bar-fake" style="height:100%; width:0%; background:#C82814;"></div>
       </div>
     </div>
 
-    <div style="font-size:10px; font-family:monospace; color:#FBBF24; margin-top:8px;">
-      LIME TEMPORAL ATTRIBUTION WINDOWS:
+    <div style="font-size:10px; font-family:monospace; color:#FF6B4A; margin-top:8px;">
+      8-WINDOW LIME ATTRIBUTION:
     </div>
     <div class="xai-grid" id="xai-grid"></div>
   </div>
 
-  <a href="https://www.verivox.studio" target="_blank" class="footer-link">
-    Open Full Studio Console at verivox.studio →
+  <a href="https://verivox.studio" target="_blank" rel="noopener noreferrer" class="footer-link">
+    Open VeriVox Console (verivox.studio)
   </a>
 
   <script src="popup.js"></script>

@@ -1,69 +1,67 @@
 import React from 'react';
 import Link from 'next/link';
 import { Navbar, Footer } from '@/components/layout';
-import { Button, Card, Badge } from '@/components/ui';
-import { Check, X, ArrowRight, Sparkles, Zap, Building2 } from 'lucide-react';
-import { cn } from '@/utils/helpers';
+import { Check, X, Sparkles, Zap, Building2 } from 'lucide-react';
 
 export default function PricingPage() {
   const plans = [
     {
-      name: 'Starter Free',
-      tag: 'Available Now',
+      name: 'Developer Sandbox',
+      tag: 'Free Forever',
       price: '$0',
-      period: '/forever',
-      description: 'Everything you need to test audio clips and export PDF reports.',
+      period: '/mo',
+      description:
+        'Live browser scanner, Chrome Shield V3, and 250 REST API verifications per month.',
       icon: Sparkles,
       features: [
-        { text: '5 audio scans per day', included: true },
-        { text: 'WAV, MP3, and FLAC files up to 4 MB', included: true },
-        { text: 'Instant AI voice clone score', included: true },
-        { text: 'Visual waveform heatmap & summary', included: true },
-        { text: 'Downloadable A4 PDF reports', included: true },
-        { text: '7 day scan history', included: true },
-        { text: 'Developer API keys', included: false },
+        { text: '250 REST /api/v1/verify calls per month', included: true },
+        { text: '16 kHz live microphone, tab audio, and file uploads', included: true },
+        { text: '8-window LIME visual temporal attribution', included: true },
+        { text: 'SHA-256 signed A4 PDF proof export', included: true },
+        { text: 'Chrome Manifest V3 & Android APK v2.2 access', included: true },
+        { text: 'Webhook alerts & batch archive retention', included: false },
       ],
-      cta: 'Start Free Now',
+      cta: 'Start Free',
+      href: '/signup',
+      highlighted: false,
+    },
+    {
+      name: 'Growth Team',
+      tag: 'Most Popular',
+      price: '$49',
+      period: '/mo',
+      description:
+        'Built for fraud desks, fintech KYC onboarding, and trust teams verifying audio daily.',
+      icon: Zap,
+      features: [
+        { text: '25,000 REST /api/v1/verify calls per month', included: true },
+        { text: 'Low-latency Wav2Vec2-XLSR + 16 kHz Glottal DSP', included: true },
+        { text: 'Full 8-window LIME & 3-band spectral JSON payloads', included: true },
+        { text: 'Unlimited SHA-256 signed A4 PDF audit certificates', included: true },
+        { text: 'Android SDK & webhook alerting', included: true },
+        { text: 'Dedicated VPC container deployment', included: false },
+      ],
+      cta: 'Start 14-Day Trial',
       href: '/signup',
       highlighted: true,
     },
     {
-      name: 'Pro Studio',
-      tag: 'Early Access',
-      price: '$49',
-      period: '/month',
-      description: 'Built for journalists, creators, and analysts scanning audio daily.',
-      icon: Zap,
-      features: [
-        { text: 'Unlimited daily audio scans', included: true },
-        { text: 'Priority heatmap generation', included: true },
-        { text: 'Unlimited history storage', included: true },
-        { text: 'Batch PDF report exports', included: true },
-        { text: 'Larger audio file uploads', included: true },
-        { text: 'API access (1,000 scans / month)', included: true },
-        { text: 'Custom team integrations', included: false },
-      ],
-      cta: 'Request Early Access',
-      href: '/contact',
-      highlighted: false,
-    },
-    {
-      name: 'Enterprise API',
-      tag: 'Partner Plan',
-      price: '$299',
-      period: '/month',
-      description: 'High volume API integration for security and media platforms.',
+      name: 'Enterprise Security',
+      tag: 'Custom SLA',
+      price: 'Custom',
+      period: '',
+      description:
+        'High-throughput SIP trunk protection and private VPC container deployments.',
       icon: Building2,
       features: [
-        { text: 'Everything in Pro Studio', included: true },
-        { text: '10,000 API scans per month', included: true },
-        { text: 'Direct REST API endpoints', included: true },
-        { text: 'Custom threshold calibration', included: true },
-        { text: 'Dedicated cloud storage bucket', included: true },
-        { text: 'Direct engineering support', included: true },
-        { text: 'Private container deployment', included: true },
+        { text: 'Custom monthly volume & sub-800 ms edge routing', included: true },
+        { text: 'Private Docker container (CPU or GPU VPC)', included: true },
+        { text: 'Custom decision threshold calibration', included: true },
+        { text: 'Dedicated S3 evidence bucket & retention controls', included: true },
+        { text: 'Contact center SIP & WebRTC stream webhooks', included: true },
+        { text: 'Direct security engineering support', included: true },
       ],
-      cta: 'Contact Team',
+      cta: 'Contact Sales',
       href: '/contact',
       highlighted: false,
     },
@@ -71,153 +69,145 @@ export default function PricingPage() {
 
   const faqs = [
     {
-      q: 'What is included in the Starter Free plan?',
-      a: 'Every user gets 5 free audio scans per day, complete with authenticity scores, visual waveform heatmaps, and downloadable PDF reports.',
+      q: 'What is included in the Developer Sandbox?',
+      a: 'Every Developer Sandbox account includes instant live microphone and file scanning, 250 monthly REST API verifications, 8-window LIME attribution maps, and SHA-256 signed A4 PDF certificates.',
     },
     {
-      q: 'Which audio formats can I upload?',
-      a: 'You can upload WAV, MP3, and FLAC files between 1 and 30 seconds long (up to 4 MB per file).',
+      q: 'Which audio formats and sample rates are supported?',
+      a: 'VeriVox accepts WAV, MP3, FLAC, M4A, WebM, and OGG uploads up to 15 MB and normalizes incoming streams to 16,000 Hz 16-bit mono PCM automatically.',
     },
     {
-      q: 'How do I unlock Pro Studio or Enterprise API?',
-      a: 'While we are showcasing our public launch, you can use the Starter plan for free and contact our team directly to enable higher daily volume or API keys.',
+      q: 'Can we run the inference engine inside our own cloud VPC?',
+      a: 'Yes. Enterprise Security customers can deploy the self-contained VeriVox FastAPI + PyTorch Docker container inside AWS, GCP, or on-premise environments with zero external audio egress.',
     },
     {
-      q: 'Can I download a report to share with my team?',
-      a: 'Yes. Every completed scan lets you export a formatted A4 PDF report with confidence bars and visual waveform proof.',
+      q: 'How do the SHA-256 PDF proofs work for compliance teams?',
+      a: 'Each verification hashes the exact 16 kHz audio payload via SHA-256 and embeds the digest alongside the 8-window LIME perturbation chart and 3-band spectral breakdown in an exportable A4 report.',
     },
   ];
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#141210] text-stone-100">
+    <div className="min-h-[100dvh] flex flex-col bg-[var(--vvx-bg)] text-[var(--vvx-text)]">
       <Navbar />
 
       <main className="flex-1">
-        {/* Header */}
-        <section className="border-b border-amber-500/20 bg-gradient-to-b from-[#141210] via-[#0e0d0b] to-[#0b0a09] py-14 sm:py-20">
-          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
-            <div className="max-w-2xl">
-              <Badge variant="primary" size="md" className="mb-4">
-                Simple Pricing
-              </Badge>
-              <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-tight mb-4">
-                Start scanning audio for free today
-              </h1>
-              <p className="text-base sm:text-lg text-stone-300 leading-relaxed">
-                Get full access to our detection studio for free, or reach out for high volume team and API plans.
-              </p>
+        <section className="vvx-crimson-horizon border-b border-[var(--vvx-border)] py-16 sm:py-20">
+          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div className="text-xs font-mono text-[var(--vvx-coral)] mb-3">
+              Simple, transparent pricing
             </div>
+            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[var(--vvx-text)] mb-4">
+              Start verifying voices in minutes
+            </h1>
+            <p className="text-base sm:text-lg text-[var(--vvx-muted)] max-w-2xl mx-auto leading-relaxed">
+              Test live voice streams immediately on the free Developer Sandbox, or scale across KYC flows and contact centers with Growth and Enterprise plans.
+            </p>
           </div>
         </section>
 
-        {/* Pricing Cards */}
-        <section className="py-16 sm:py-20 bg-[#141210] border-b border-white/10">
-          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
+        <section className="py-16 sm:py-20 border-b border-[var(--vvx-border)]">
+          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
               {plans.map((plan) => {
                 const IconComponent = plan.icon;
                 return (
-                  <Card
+                  <div
                     key={plan.name}
-                    variant="default"
-                    padding="none"
-                    className={cn(
-                      'flex flex-col justify-between rounded-2xl overflow-hidden transition-all',
+                    className={`rounded-2xl p-7 flex flex-col justify-between ${
                       plan.highlighted
-                        ? 'border-2 border-amber-400 shadow-xl shadow-primary-600/10'
-                        : 'border border-white/10 bg-[#12100e]'
-                    )}
+                        ? 'bg-gradient-to-b from-[#231010] to-[var(--vvx-surface)] border border-[var(--vvx-crimson)]'
+                        : 'vvx-bento-card'
+                    }`}
                   >
-                    <div className="p-6 sm:p-8 flex-1 flex flex-col">
+                    <div>
                       <div className="flex items-center justify-between gap-2 mb-5">
-                        <Badge
-                          variant={plan.highlighted ? 'info' : 'default'}
-                          size="sm"
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-mono text-xs font-semibold ${
+                            plan.highlighted
+                              ? 'bg-[var(--vvx-crimson)] text-white'
+                              : 'bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] text-[var(--vvx-muted)]'
+                          }`}
                         >
                           {plan.tag}
-                        </Badge>
-                        <IconComponent className="w-5 h-5 text-amber-400" />
+                        </span>
+                        <IconComponent className="w-5 h-5 text-[var(--vvx-coral)]" />
                       </div>
 
-                      <h2 className="text-2xl font-bold text-white mb-2">
+                      <h2 className="text-2xl font-bold text-[var(--vvx-text)] mb-2">
                         {plan.name}
                       </h2>
-                      <p className="text-sm text-stone-300 leading-relaxed mb-6">
+                      <p className="text-sm text-[var(--vvx-muted)] leading-relaxed mb-6">
                         {plan.description}
                       </p>
 
-                      <div className="mb-6 pb-6 border-b border-white/10 flex items-baseline gap-1">
-                        <span className="text-4xl sm:text-5xl font-bold text-white">
+                      <div className="mb-6 pb-6 border-b border-[var(--vvx-border)] flex items-baseline gap-1">
+                        <span className="font-mono-tabular text-4xl sm:text-5xl font-bold text-[var(--vvx-text)]">
                           {plan.price}
                         </span>
-                        <span className="text-sm text-stone-400">
-                          {plan.period}
-                        </span>
+                        {plan.period && (
+                          <span className="font-mono text-sm text-[var(--vvx-muted)]">
+                            {plan.period}
+                          </span>
+                        )}
                       </div>
 
-                      <div className="mb-8 flex-1">
-                        <ul className="space-y-3">
-                          {plan.features.map((feature, index) => (
-                            <li key={index} className="flex items-start gap-3 text-sm">
-                              {feature.included ? (
-                                <Check className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-                              ) : (
-                                <X className="w-4 h-4 text-stone-600 flex-shrink-0 mt-0.5" />
-                              )}
-                              <span
-                                className={
-                                  feature.included
-                                    ? 'text-stone-200'
-                                    : 'text-stone-400 line-through'
-                                }
-                              >
-                                {feature.text}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <Link href={plan.href}>
-                        <Button
-                          variant={plan.highlighted ? 'primary' : 'outline'}
-                          size="lg"
-                          fullWidth
-                        >
-                          {plan.cta}
-                          <ArrowRight className="w-4 h-4" />
-                        </Button>
-                      </Link>
+                      <ul className="space-y-3 mb-8">
+                        {plan.features.map((feature, index) => (
+                          <li key={index} className="flex items-start gap-3 text-sm">
+                            {feature.included ? (
+                              <Check className="w-4 h-4 text-[var(--vvx-green)] flex-shrink-0 mt-0.5" />
+                            ) : (
+                              <X className="w-4 h-4 text-[var(--vvx-subtle)] flex-shrink-0 mt-0.5" />
+                            )}
+                            <span
+                              className={
+                                feature.included
+                                  ? 'text-zinc-200'
+                                  : 'text-[var(--vvx-subtle)] line-through'
+                              }
+                            >
+                              {feature.text}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                  </Card>
+
+                    <Link
+                      href={plan.href}
+                      className={`w-full inline-flex items-center justify-center py-3 rounded-full text-sm font-semibold transition-colors ${
+                        plan.highlighted
+                          ? 'bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white'
+                          : 'bg-[var(--vvx-raised)] hover:bg-[#1a1b24] border border-[var(--vvx-border-strong)] text-[var(--vvx-text)]'
+                      }`}
+                    >
+                      {plan.cta}
+                    </Link>
+                  </div>
                 );
               })}
             </div>
           </div>
         </section>
 
-        {/* FAQ Section */}
-        <section className="py-16 sm:py-20 bg-[#12100e]">
-          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
+        <section className="py-16 sm:py-20">
+          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl mb-10">
-              <Badge variant="primary" size="md" className="mb-3">
-                Common Questions
-              </Badge>
-              <h2 className="text-3xl font-bold text-white tracking-tight">
-                Quick answers about plans and features
+              <div className="text-xs font-mono text-[var(--vvx-coral)] mb-2">
+                Frequently asked questions
+              </div>
+              <h2 className="text-3xl font-bold text-[var(--vvx-text)] tracking-tight">
+                Answers on quotas, formats, and deployment
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {faqs.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="p-6 rounded-2xl bg-[#141210] border border-white/10 shadow-soft"
-                >
-                  <h3 className="text-base sm:text-lg font-bold text-white mb-2">
+                <div key={idx} className="p-6 rounded-2xl vvx-bento-card">
+                  <h3 className="text-base sm:text-lg font-bold text-[var(--vvx-text)] mb-2">
                     {item.q}
                   </h3>
-                  <p className="text-sm text-stone-300 leading-relaxed">{item.a}</p>
+                  <p className="text-sm text-[var(--vvx-muted)] leading-relaxed">{item.a}</p>
                 </div>
               ))}
             </div>

@@ -21,6 +21,7 @@
     "date-fns": "^3.2.0",
     "formidable": "^3.5.1",
     "framer-motion": "^10.18.0",
+    "geist": "^1.9.2",
     "html2canvas": "^1.4.1",
     "jsonwebtoken": "^9.0.2",
     "jspdf": "^3.0.4",

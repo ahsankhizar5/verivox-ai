@@ -181,7 +181,7 @@ export default function LoginPage() {
               type="button"
               onClick={handleInstantDemoLogin}
               disabled={isDemoLoading || isLoading}
-              className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-gradient-to-r from-stone-950 via-stone-900 to-stone-950 text-white border border-amber-500/40 hover:border-amber-400 transition-all shadow-md group"
+              className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-gradient-to-r from-stone-950 via-stone-900 to-stone-950 text-white border border-amber-500/40 hover:border-amber-400 transition-colors shadow-md group"
             >
               <div className="flex items-center gap-3 text-left">
                 <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-300">

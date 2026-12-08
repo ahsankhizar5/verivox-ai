@@ -121,7 +121,7 @@ export default function DashboardPage() {
             </div>
             <div className="w-full bg-amber-500/20 rounded-full h-1.5 mt-4 overflow-hidden">
               <div
-                className="bg-primary-600 h-1.5 rounded-full transition-all duration-300"
+                className="bg-primary-600 h-1.5 rounded-full transition-colors duration-300"
                 style={{
                   width: `${Math.min(
                     (stats.uploadsToday / stats.uploadsLimit) * 100,
@@ -208,7 +208,7 @@ export default function DashboardPage() {
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-600 to-emerald-500 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
                   <Upload className="w-5 h-5" />
                 </div>
-                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
+                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-colors" />
               </div>
               <h3 className="font-bold text-white mt-4 mb-1">
                 Upload & Scan Audio
@@ -229,7 +229,7 @@ export default function DashboardPage() {
                 <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center flex-shrink-0">
                   <Clock className="w-5 h-5" />
                 </div>
-                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
+                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-colors" />
               </div>
               <h3 className="font-bold text-white mt-4 mb-1">
                 Scan History & Reports
@@ -250,7 +250,7 @@ export default function DashboardPage() {
                 <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center flex-shrink-0">
                   <Sliders className="w-5 h-5" />
                 </div>
-                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
+                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-colors" />
               </div>
               <h3 className="font-bold text-white mt-4 mb-1">
                 Plan & Quota
@@ -342,7 +342,7 @@ export default function DashboardPage() {
                         >
                           {isBonafide ? 'AUTHENTIC' : 'DEEPFAKE DETECTED'}
                         </Badge>
-                        <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
+                        <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-colors" />
                       </div>
                     </div>
                   </Link>

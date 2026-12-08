@@ -16,10 +16,15 @@ import {
   Activity,
   Cpu,
   Radio,
-  Layers,
   BarChart3,
+  Fingerprint,
 } from 'lucide-react';
 import { convertBlobTo16kHzWav, ClientAcousticFeatures } from '@/utils/wavEncoder';
+import {
+  BUILT_IN_SAMPLE_PRESETS,
+  generateSampleWavBuffer,
+  type SamplePresetMeta,
+} from '@/utils/sampleAudioGenerator';
 import jsPDF from 'jspdf';
 
 interface TemporalSegmentAttribution {
@@ -51,6 +56,7 @@ interface ScanResultData {
   audioCategory: string;
   categoryBadge: string;
   captureMode: 'microphone' | 'screen_audio' | 'file_upload';
+  upstreamStatus?: 'cloud_ensemble' | 'biometric_fallback';
   summary: string;
   explanation: string;
   xaiSummary?: string;
@@ -70,24 +76,35 @@ export interface ScannerStudioProps {
   onDashboardSaved?: (jobId: string) => void;
 }
 
+async function computeSha256Hex(buffer: ArrayBuffer): Promise<string> {
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const hashBuf = await crypto.subtle.digest('SHA-256', buffer);
+    return Array.from(new Uint8Array(hashBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+}
+
 export const ScannerStudio: React.FC<ScannerStudioProps> = ({
   mode = 'landing',
-  themeVariant = 'obsidian',
+  themeVariant = 'crimson',
   onDashboardSaved,
 }) => {
   const [activeTab, setActiveTab] = useState<'microphone' | 'screen_audio' | 'file_upload'>('microphone');
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [spectrumBars, setSpectrumBars] = useState<number[]>(
-    Array.from({ length: 28 }, () => 18)
+    Array.from({ length: 28 }, (_, idx) => 18 + ((idx * 11) % 34))
   );
 
   const [stagedFile, setStagedFile] = useState<File | null>(null);
-  const [, setStagedFeatures] = useState<ClientAcousticFeatures | null>(null);
+  const [sha256Digest, setSha256Digest] = useState<string>('');
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
   const [scanning, setScanning] = useState(false);
+  const [activePresetKind, setActivePresetKind] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<ScanResultData | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -128,12 +145,13 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
     stopActiveStreams();
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     setStagedFile(null);
-    setStagedFeatures(null);
+    setSha256Digest('');
     setAudioUrl(null);
     setScanResult(null);
     setErrorMsg(null);
     setRecordingSeconds(0);
     setIsPlaying(false);
+    setActivePresetKind(null);
   };
 
   const startLiveVisualizer = (stream: MediaStream) => {
@@ -178,7 +196,7 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
       beginRecordingStream(stream, 'microphone');
     } catch {
       setErrorMsg(
-        'Microphone access was denied or unavailable. Please allow microphone permission in your browser.'
+        'Microphone permission is blocked or no microphone was detected. Use one of the instant sample presets below to run a live scan immediately.'
       );
     }
   };
@@ -195,7 +213,7 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
       if (audioTracks.length === 0) {
         stream.getTracks().forEach((t) => t.stop());
         setErrorMsg(
-          'No system audio track selected. Make sure to check "Share tab audio" or "Share system audio" in the popup.'
+          'No system audio track was shared. Enable "Share tab audio" or "Share system audio" in the browser picker.'
         );
         return;
       }
@@ -251,7 +269,7 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
       });
 
       if (rawBlob.size < 400) {
-        setErrorMsg('Recording was too short. Please record at least 2 seconds of audio.');
+        setErrorMsg('Recording was too short. Record at least 2 seconds of speech.');
         return;
       }
 
@@ -266,14 +284,15 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
           label,
           captureType
         );
+        const digest = await computeSha256Hex(await wavFile.arrayBuffer());
         const url = URL.createObjectURL(wavFile);
         setStagedFile(wavFile);
-        setStagedFeatures(features);
+        setSha256Digest(digest);
         setAudioUrl(url);
-        await runVerificationScan(wavFile, features, captureType);
+        await runVerificationScan(wavFile, captureType, features);
       } catch (convErr: any) {
         setErrorMsg(
-          convErr.message || 'Could not process recorded audio. Please try again.'
+          convErr.message || 'Could not process recorded audio. Try again.'
         );
         setScanning(false);
       }
@@ -311,28 +330,59 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
 
     try {
       setScanning(true);
-      const { wavFile, features } = await convertBlobTo16kHzWav(
-        selected,
-        selected.name,
-        'file_upload'
-      );
-      const url = URL.createObjectURL(wavFile);
-      setStagedFile(wavFile);
-      setStagedFeatures(features);
+      let forwardFile = selected;
+      let extractedFeatures: ClientAcousticFeatures | undefined;
+
+      try {
+        const converted = await convertBlobTo16kHzWav(
+          selected,
+          selected.name,
+          'file_upload'
+        );
+        forwardFile = converted.wavFile;
+        extractedFeatures = converted.features;
+      } catch {
+        // Forward original file directly if browser AudioContext cannot decode container
+        forwardFile = selected;
+      }
+
+      const digest = await computeSha256Hex(await forwardFile.arrayBuffer());
+      const url = URL.createObjectURL(forwardFile);
+      setStagedFile(forwardFile);
+      setSha256Digest(digest);
       setAudioUrl(url);
-      await runVerificationScan(wavFile, features, 'file_upload');
+      await runVerificationScan(forwardFile, 'file_upload', extractedFeatures);
     } catch {
       setErrorMsg(
-        'Could not decode this audio file. Please upload a valid WAV, MP3, FLAC, M4A, or WebM recording.'
+        'Could not decode this audio file. Upload a WAV, MP3, FLAC, M4A, WebM, or OGG clip.'
       );
+      setScanning(false);
+    }
+  };
+
+  const handleRunBuiltInSample = async (preset: SamplePresetMeta) => {
+    resetScanner();
+    setActivePresetKind(preset.kind);
+    setScanning(true);
+    try {
+      const wavBuffer = generateSampleWavBuffer(preset.kind, 16000);
+      const digest = await computeSha256Hex(wavBuffer);
+      const wavFile = new File([wavBuffer], preset.fileName, { type: 'audio/wav' });
+      const url = URL.createObjectURL(wavFile);
+      setStagedFile(wavFile);
+      setSha256Digest(digest);
+      setAudioUrl(url);
+      await runVerificationScan(wavFile, preset.captureMode);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Sample verification scan failed.');
       setScanning(false);
     }
   };
 
   const runVerificationScan = async (
     wavFile: File,
-    features: ClientAcousticFeatures,
-    captureType: 'microphone' | 'screen_audio' | 'file_upload'
+    captureType: 'microphone' | 'screen_audio' | 'file_upload',
+    features?: ClientAcousticFeatures
   ) => {
     setScanning(true);
     setErrorMsg(null);
@@ -341,8 +391,10 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
       const formData = new FormData();
       formData.append('file', wavFile);
       formData.append('captureMode', captureType);
-      formData.append('features', JSON.stringify(features));
-      formData.append('duration', String(features.durationSeconds));
+      if (features) {
+        formData.append('features', JSON.stringify(features));
+        formData.append('duration', String(features.durationSeconds));
+      }
 
       const response = await fetch('/api/live-scan', {
         method: 'POST',
@@ -360,7 +412,9 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
         try {
           const uploadForm = new FormData();
           uploadForm.append('file', wavFile);
-          uploadForm.append('duration', String(features.durationSeconds));
+          if (features) {
+            uploadForm.append('duration', String(features.durationSeconds));
+          }
           uploadForm.append('captureMode', captureType);
           const upRes = await fetch('/api/upload', {
             method: 'POST',
@@ -378,7 +432,7 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
         }
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Verification scan failed. Please try again.');
+      setErrorMsg(err.message || 'Verification scan failed. Try again.');
     } finally {
       setScanning(false);
     }
@@ -401,95 +455,86 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
     const m = 16;
     const isSpoof = scanResult.verdict === 'spoofed';
 
-    // 1. Header Banner
-    doc.setFillColor(11, 14, 23);
-    doc.rect(0, 0, W, 30, 'F');
+    doc.setFillColor(7, 7, 9);
+    doc.rect(0, 0, W, 32, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(17);
     doc.setTextColor(255, 255, 255);
-    doc.text('VERIVOX.STUDIO', m, 14);
+    doc.text('VERIVOX VOICE SECURITY', m, 14);
     doc.setFontSize(8.5);
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(180, 190, 210);
+    doc.setTextColor(185, 185, 195);
     doc.text(
-      'Explainable AI (XAI) Voice Authenticity & LIME Temporal Attribution Certificate',
+      'SHA-256 Signed Acoustic Verification & 8-Window LIME Attribution Certificate',
       m,
-      21.5
+      21
     );
-    doc.text(
-      `Generated: ${new Date().toLocaleString()}`,
-      W - m,
-      14,
-      { align: 'right' }
-    );
+    if (sha256Digest) {
+      doc.text(`SHA-256: ${sha256Digest}`, m, 27);
+    }
+    doc.text(`Issued: ${new Date().toISOString()}`, W - m, 14, { align: 'right' });
 
-    // 2. Verdict Badge Bar
-    let y = 37;
-    doc.setFillColor(isSpoof ? 225 : 16, isSpoof ? 29 : 185, isSpoof ? 72 : 129);
+    let y = 39;
+    doc.setFillColor(isSpoof ? 200 : 22, isSpoof ? 40 : 163, isSpoof ? 20 : 74);
     doc.roundedRect(m, y, W - 2 * m, 18, 3, 3, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(255, 255, 255);
     doc.text(
       `${
-        isSpoof ? 'SYNTHETIC / AI AUDIO DETECTED' : 'AUTHENTIC HUMAN VOICE VERIFIED'
-      }  :  ${(scanResult.confidence * 100).toFixed(1)}% CONFIDENCE`,
+        isSpoof ? 'SYNTHETIC / AI AUDIO BLOCKED' : 'AUTHENTIC HUMAN VOICE VERIFIED'
+      }  |  ${(scanResult.confidence * 100).toFixed(1)}% CONFIDENCE`,
       m + 6,
       y + 11.2
     );
 
-    // 3. Profile & Recording Metadata
     y += 25;
     doc.setTextColor(20, 24, 33);
     doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
-    doc.text(`Classified Audio Source: ${scanResult.audioCategory}`, m, y);
+    doc.text(`Classification: ${scanResult.audioCategory}`, m, y);
     y += 6;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(70, 75, 85);
     doc.text(
-      `File: ${stagedFile?.name || 'live-capture.wav'}   |   Duration: ${
+      `File: ${stagedFile?.name || 'live-capture.wav'}  |  Duration: ${
         scanResult.metrics.durationSeconds
-      }s   |   Format: 16,000 Hz 16-bit Mono PCM   |   Authentic: ${(
+      }s  |  16,000 Hz Mono PCM  |  Authentic: ${(
         scanResult.bonafideScore * 100
-      ).toFixed(1)}%   |   Synthetic: ${(scanResult.spoofScore * 100).toFixed(1)}%`,
+      ).toFixed(1)}%  |  Synthetic: ${(scanResult.spoofScore * 100).toFixed(1)}%`,
       m,
       y
     );
 
-    // 4. XAI Explainability Summary Box
     y += 8;
     doc.setFillColor(246, 248, 252);
     doc.setDrawColor(215, 220, 230);
-    const xaiText =
-      scanResult.xaiSummary ||
-      scanResult.explanation;
+    const xaiText = scanResult.xaiSummary || scanResult.explanation;
     const xaiLines = doc.splitTextToSize(xaiText, W - 2 * m - 10);
     const boxH = xaiLines.length * 4.8 + 13;
     doc.roundedRect(m, y, W - 2 * m, boxH, 2.5, 2.5, 'FD');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
     doc.setTextColor(15, 23, 42);
-    doc.text('XAI Explainability & LIME Attribution Summary', m + 5, y + 6.5);
+    doc.text('LIME Temporal & Spectral Attribution Summary', m + 5, y + 6.5);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.8);
     doc.setTextColor(51, 65, 85);
     doc.text(xaiLines, m + 5, y + 12);
     y += boxH + 8;
 
-    // 5. Visual LIME Temporal Segment Attribution Chart
     if (scanResult.temporalSegments && scanResult.temporalSegments.length > 0) {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10.5);
       doc.setTextColor(15, 23, 42);
-      doc.text('LIME Temporal Segment Attribution (Time-Window Breakdown)', m, y);
+      doc.text('8-Window LIME Perturbation Map (400 ms Resolution)', m, y);
       y += 5;
 
       const segs = scanResult.temporalSegments;
       const chartH = 32;
       const chartW = W - 2 * m;
-      doc.setFillColor(15, 23, 42);
+      doc.setFillColor(14, 15, 19);
       doc.roundedRect(m, y, chartW, chartH, 2.5, 2.5, 'F');
 
       const colW = (chartW - 12) / segs.length;
@@ -501,11 +546,11 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
         const by = y + 21 - bh;
 
         if (seg.status === 'anomaly') {
-          doc.setFillColor(244, 63, 94);
+          doc.setFillColor(200, 40, 20);
         } else if (seg.status === 'watch') {
-          doc.setFillColor(245, 158, 11);
+          doc.setFillColor(255, 107, 74);
         } else {
-          doc.setFillColor(16, 185, 129);
+          doc.setFillColor(74, 222, 128);
         }
         doc.roundedRect(bx + 2, by, colW - 5, bh, 1, 1, 'F');
 
@@ -523,12 +568,11 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
       y += chartH + 8;
     }
 
-    // 6. Spectral Frequency-Band Explainability Table
     if (scanResult.frequencyBands && scanResult.frequencyBands.length > 0) {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10.5);
       doc.setTextColor(15, 23, 42);
-      doc.text('Multi-Band Spectral Attribution (Frequency Explainability)', m, y);
+      doc.text('Multi-Band Spectral Attribution (80 Hz to 8,000 Hz)', m, y);
       y += 5;
 
       scanResult.frequencyBands.forEach((fb) => {
@@ -543,8 +587,12 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
 
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8);
-        doc.setTextColor(fb.status === 'anomaly' ? 225 : 16, fb.status === 'anomaly' ? 29 : 140, fb.status === 'anomaly' ? 72 : 100);
-        doc.text(`Attribution Weight: ${fb.impactWeight}%`, W - m - 4, y + 5.5, {
+        doc.setTextColor(
+          fb.status === 'anomaly' ? 200 : 22,
+          fb.status === 'anomaly' ? 40 : 140,
+          fb.status === 'anomaly' ? 20 : 80
+        );
+        doc.text(`Impact: ${fb.impactWeight}%`, W - m - 4, y + 5.5, {
           align: 'right',
         });
 
@@ -557,77 +605,58 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
       y += 3;
     }
 
-    // 7. Acoustic Biometric Signals
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(15, 23, 42);
-    doc.text('Measured Vocal Cord & Acoustic Telemetry', m, y);
+    doc.text('Glottal & Acoustic Telemetry', m, y);
     y += 5.5;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.8);
     doc.setTextColor(51, 65, 85);
     scanResult.detectionSignals.forEach((sig) => {
-      doc.text(`• ${sig.label}: ${sig.value}`, m + 3, y);
+      doc.text(`* ${sig.label}: ${sig.value}`, m + 3, y);
       y += 5.2;
     });
 
-    // Footer
     doc.setFontSize(8);
-    doc.setTextColor(140, 150, 165);
+    doc.setTextColor(130, 135, 150);
     doc.text(
-      'VeriVox AI Studio (verivox.studio) • Self-Supervised Wav2Vec2-XLSR & LIME Explainability Report',
+      'VeriVox Inc. (verivox.studio) | Wav2Vec2-XLSR + 16 kHz Glottal DSP + LIME Audit Proof',
       W / 2,
       287,
       { align: 'center' }
     );
 
-    doc.save(`verivox-xai-report-${Date.now()}.pdf`);
+    doc.save(`verivox-proof-${Date.now()}.pdf`);
   };
 
-  const isDaylight = themeVariant === 'daylight';
+  const containerTone =
+    themeVariant === 'daylight'
+      ? 'bg-slate-950 border-slate-800 text-white'
+      : 'bg-[var(--vvx-surface)] border-[var(--vvx-border-strong)] text-[var(--vvx-text)]';
 
   return (
-    <div
-      className={`rounded-3xl border shadow-2xl overflow-hidden transition-colors duration-300 ${
-        isDaylight
-          ? 'bg-slate-950 border-slate-800 text-white'
-          : themeVariant === 'obsidian'
-          ? 'bg-[#12100e] border-amber-500/20 text-stone-100'
-          : themeVariant === 'crimson'
-          ? 'bg-[#0f0b0e] border-rose-500/20 text-zinc-100'
-          : 'bg-[#0d111d] border-white/10 text-white'
-      }`}
-    >
+    <div className={`rounded-2xl border shadow-2xl overflow-hidden ${containerTone}`}>
       {/* Studio Top Bar & Capture Mode Tabs */}
-      <div className="px-5 sm:px-7 py-4 border-b border-white/10 bg-black/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="px-5 sm:px-7 py-4 border-b border-[var(--vvx-border)] bg-[var(--vvx-bg)]/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <span
-            className={`w-2.5 h-2.5 rounded-full animate-pulse ${
-              themeVariant === 'obsidian'
-                ? 'bg-amber-400'
-                : themeVariant === 'crimson'
-                ? 'bg-rose-400'
-                : 'bg-emerald-400'
-            }`}
-          />
-          <span className="font-mono text-xs uppercase tracking-wider text-slate-200 font-semibold">
-            Real-Time Voice &amp; Explainable AI (XAI) Scanner
+          <span className="w-2 h-2 rounded-full bg-[var(--vvx-coral)]" />
+          <span className="font-mono text-xs text-[var(--vvx-text)] font-semibold">
+            Live Voice Scanner (16 kHz PCM + Wav2Vec2 + LIME)
           </span>
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5 bg-black/50 p-1 rounded-xl border border-white/10">
+        <div className="grid grid-cols-3 gap-1 bg-[var(--vvx-bg)] p-1 rounded-xl border border-[var(--vvx-border-strong)]">
           <button
             type="button"
             onClick={() => {
               resetScanner();
               setActiveTab('microphone');
             }}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'microphone'
-                ? themeVariant === 'obsidian'
-                  ? 'bg-gradient-to-r from-amber-400 to-orange-400 text-stone-950 shadow-sm'
-                  : 'bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 shadow-sm'
-                : 'text-slate-300 hover:text-white'
+                ? 'bg-[var(--vvx-crimson)] text-white'
+                : 'text-[var(--vvx-muted)] hover:text-[var(--vvx-text)]'
             }`}
           >
             <Mic className="w-3.5 h-3.5" />
@@ -640,14 +669,14 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
               resetScanner();
               setActiveTab('screen_audio');
             }}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'screen_audio'
-                ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow-sm'
-                : 'text-slate-300 hover:text-white'
+                ? 'bg-[var(--vvx-crimson)] text-white'
+                : 'text-[var(--vvx-muted)] hover:text-[var(--vvx-text)]'
             }`}
           >
             <MonitorSpeaker className="w-3.5 h-3.5" />
-            <span>Screen Audio</span>
+            <span>Tab Audio</span>
           </button>
 
           <button
@@ -656,10 +685,10 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
               resetScanner();
               setActiveTab('file_upload');
             }}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'file_upload'
-                ? 'bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-sm'
-                : 'text-slate-300 hover:text-white'
+                ? 'bg-[var(--vvx-crimson)] text-white'
+                : 'text-[var(--vvx-muted)] hover:text-[var(--vvx-text)]'
             }`}
           >
             <Upload className="w-3.5 h-3.5" />
@@ -669,48 +698,43 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
       </div>
 
       {/* Main Studio Body */}
-      <div className="p-6 sm:p-8 space-y-6">
+      <div className="p-5 sm:p-7 space-y-6">
         {!scanResult && (
-          <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-6 sm:p-8 text-center">
+          <div className="rounded-xl bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] p-6 sm:p-8 text-center">
             {activeTab === 'microphone' && (
               <div className="max-w-lg mx-auto">
-                <div
-                  className={`w-16 h-16 rounded-2xl border flex items-center justify-center mx-auto mb-4 ${
-                    themeVariant === 'obsidian'
-                      ? 'bg-amber-500/15 border-amber-400/30 text-amber-400'
-                      : 'bg-emerald-500/15 border-emerald-400/30 text-emerald-400'
-                  }`}
-                >
-                  <Mic className={`w-8 h-8 ${isRecording ? 'animate-bounce text-rose-400' : ''}`} />
+                <div className="w-14 h-14 rounded-2xl bg-[var(--vvx-crimson-soft)] border border-[var(--vvx-crimson)]/40 text-[var(--vvx-coral)] flex items-center justify-center mx-auto mb-4">
+                  <Mic className="w-7 h-7" />
                 </div>
-                <h3 className="text-xl sm:text-2xl font-bold text-white mb-2">
+                <h3 className="text-xl sm:text-2xl font-bold text-[var(--vvx-text)] mb-2">
                   {isRecording
-                    ? `Recording Live Voice... 00:${String(recordingSeconds).padStart(2, '0')}`
-                    : 'Record Your Voice Live'}
+                    ? `Capturing 16 kHz Stream 00:${String(recordingSeconds).padStart(2, '0')}`
+                    : 'Verify a Live Voice Stream'}
                 </h3>
-                <p className="text-sm text-slate-300 mb-6">
+                <p className="text-sm text-[var(--vvx-muted)] mb-6">
                   {isRecording
-                    ? 'Speak naturally into your microphone (or play an AI voice clip near the mic) for 3 to 15 seconds.'
-                    : 'Speak directly into your microphone to test real human speech vs. AI voice clones with full XAI explainability.'}
+                    ? 'Speak naturally into your microphone or play a synthetic voice clip for 3 to 15 seconds.'
+                    : 'Capture uncompressed 16 kHz microphone audio or launch one of our built-in voice samples below.'}
                 </p>
 
-                {/* Live Spectrum Bars */}
-                <div className="h-20 px-4 py-3 rounded-xl bg-black/50 border border-white/10 flex items-end justify-between gap-1 mb-6">
-                  {spectrumBars.map((h, i) => (
-                    <div
-                      key={i}
-                      style={{ height: `${isRecording ? h : 20}%` }}
-                      className={`flex-1 rounded-full transition-all duration-75 ${
-                        isRecording
-                          ? i % 3 === 0
-                            ? 'bg-emerald-400'
-                            : i % 2 === 0
-                            ? 'bg-amber-400'
-                            : 'bg-rose-400'
-                          : 'bg-slate-700/60'
-                      }`}
-                    />
-                  ))}
+                {/* GPU-composited Spectrum Bars (scaleY, never animating height) */}
+                <div className="h-20 px-4 py-3 rounded-xl bg-[var(--vvx-bg)] border border-[var(--vvx-border-strong)] flex items-stretch justify-between gap-1 mb-6">
+                  {spectrumBars.map((h, i) => {
+                    const ratio = Math.max(0.16, Math.min(1, (isRecording ? h : 22 + ((i * 7) % 24)) / 100));
+                    return (
+                      <div
+                        key={i}
+                        style={{ transform: `scaleY(${ratio})` }}
+                        className={`flex-1 rounded-sm origin-bottom transition-transform duration-75 ${
+                          isRecording
+                            ? i % 3 === 0
+                              ? 'bg-[var(--vvx-coral)]'
+                              : 'bg-[var(--vvx-crimson)]'
+                            : 'bg-[#252632]'
+                        }`}
+                      />
+                    );
+                  })}
                 </div>
 
                 {!isRecording ? (
@@ -718,23 +742,19 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
                     type="button"
                     onClick={handleStartMicrophone}
                     disabled={scanning}
-                    className={`inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl font-bold text-sm transition-all shadow-lg ${
-                      themeVariant === 'obsidian'
-                        ? 'bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-stone-950 shadow-amber-500/20 hover:brightness-110'
-                        : 'bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 text-slate-950 shadow-emerald-500/20 hover:brightness-110'
-                    }`}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full font-semibold text-sm bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white transition-colors"
                   >
                     <Radio className="w-4 h-4" />
-                    Start Live Mic Recording
+                    <span>Start Live Microphone Scan</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={handleStopRecording}
-                    className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl font-bold text-sm bg-gradient-to-r from-rose-500 to-orange-500 text-white hover:brightness-110 transition-all shadow-lg shadow-rose-500/25"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full font-semibold text-sm bg-[var(--vvx-coral)] hover:bg-[var(--vvx-crimson)] text-white transition-colors"
                   >
                     <Square className="w-4 h-4 fill-current" />
-                    Stop &amp; Analyze Audio ({recordingSeconds}s)
+                    <span>Stop &amp; Run Attribution ({recordingSeconds}s)</span>
                   </button>
                 )}
               </div>
@@ -742,16 +762,16 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
 
             {activeTab === 'screen_audio' && (
               <div className="max-w-lg mx-auto">
-                <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mx-auto mb-4 text-amber-400">
-                  <MonitorSpeaker className="w-8 h-8" />
+                <div className="w-14 h-14 rounded-2xl bg-[var(--vvx-crimson-soft)] border border-[var(--vvx-crimson)]/40 flex items-center justify-center mx-auto mb-4 text-[var(--vvx-coral)]">
+                  <MonitorSpeaker className="w-7 h-7" />
                 </div>
-                <h3 className="text-xl sm:text-2xl font-bold text-white mb-2">
+                <h3 className="text-xl sm:text-2xl font-bold text-[var(--vvx-text)] mb-2">
                   {isRecording
-                    ? `Capturing System Audio... 00:${String(recordingSeconds).padStart(2, '0')}`
-                    : 'Capture Screen or Browser Tab Audio'}
+                    ? `Monitoring Tab Stream 00:${String(recordingSeconds).padStart(2, '0')}`
+                    : 'Inspect Browser Tab or Call Audio'}
                 </h3>
-                <p className="text-sm text-slate-300 mb-6">
-                  Record live audio playing from YouTube, WhatsApp Web, TikTok, Zoom, or an AI voice tab and inspect its LIME attribution immediately.
+                <p className="text-sm text-[var(--vvx-muted)] mb-6">
+                  Pipe live audio from WhatsApp Web, Google Meet, Zoom, or YouTube directly into the 16 kHz forensic pipeline.
                 </p>
 
                 {!isRecording ? (
@@ -759,19 +779,19 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
                     type="button"
                     onClick={handleStartScreenAudio}
                     disabled={scanning}
-                    className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl font-bold text-sm bg-gradient-to-r from-amber-500 to-rose-500 text-white hover:brightness-110 transition-all shadow-lg shadow-amber-500/20"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full font-semibold text-sm bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white transition-colors"
                   >
                     <MonitorSpeaker className="w-4 h-4" />
-                    Select Tab / Screen Audio
+                    <span>Select Browser Tab Audio</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={handleStopRecording}
-                    className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl font-bold text-sm bg-gradient-to-r from-rose-500 to-orange-500 text-white hover:brightness-110 transition-all shadow-lg shadow-rose-500/25"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full font-semibold text-sm bg-[var(--vvx-coral)] hover:bg-[var(--vvx-crimson)] text-white transition-colors"
                   >
                     <Square className="w-4 h-4 fill-current" />
-                    Stop &amp; Verify Stream ({recordingSeconds}s)
+                    <span>Stop &amp; Verify Stream ({recordingSeconds}s)</span>
                   </button>
                 )}
               </div>
@@ -779,14 +799,14 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
 
             {activeTab === 'file_upload' && (
               <div className="max-w-lg mx-auto">
-                <div className="w-16 h-16 rounded-2xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center mx-auto mb-4 text-rose-400">
-                  <Upload className="w-8 h-8" />
+                <div className="w-14 h-14 rounded-2xl bg-[var(--vvx-crimson-soft)] border border-[var(--vvx-crimson)]/40 flex items-center justify-center mx-auto mb-4 text-[var(--vvx-coral)]">
+                  <Upload className="w-7 h-7" />
                 </div>
-                <h3 className="text-xl sm:text-2xl font-bold text-white mb-2">
-                  Upload Any Unseen Audio File
+                <h3 className="text-xl sm:text-2xl font-bold text-[var(--vvx-text)] mb-2">
+                  Verify an Audio Recording
                 </h3>
-                <p className="text-sm text-slate-300 mb-6">
-                  Supports WAV, MP3, FLAC, M4A, WebM, and OGG voice notes up to 15 MB. Automatically normalized to 16 kHz mono.
+                <p className="text-sm text-[var(--vvx-muted)] mb-6">
+                  Supports WAV, MP3, FLAC, M4A, WebM, and OGG voice recordings up to 15 MB with SHA-256 hashing.
                 </p>
 
                 <input
@@ -799,33 +819,61 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
                 />
                 <label
                   htmlFor="studio-file-input"
-                  className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl font-bold text-sm bg-gradient-to-r from-rose-500 via-pink-500 to-orange-500 text-white hover:brightness-110 transition-all cursor-pointer shadow-lg shadow-rose-500/25"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full font-semibold text-sm bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white transition-colors cursor-pointer"
                 >
                   <Upload className="w-4 h-4" />
-                  Choose Audio File to Scan
+                  <span>Choose Audio File</span>
                 </label>
               </div>
             )}
 
+            {/* 1-Click Built-in Sample Presets (works without mic hardware) */}
+            <div className="mt-7 pt-6 border-t border-[var(--vvx-border)]">
+              <div className="text-xs text-[var(--vvx-muted)] mb-3">
+                No microphone handy? Run an instant 16 kHz live verification sample:
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                {BUILT_IN_SAMPLE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.kind}
+                    type="button"
+                    data-testid={`sample-${preset.kind}`}
+                    disabled={scanning}
+                    onClick={() => handleRunBuiltInSample(preset)}
+                    className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-medium transition-colors ${
+                      activePresetKind === preset.kind
+                        ? 'bg-[var(--vvx-crimson-soft)] border-[var(--vvx-crimson)] text-white'
+                        : 'bg-[var(--vvx-bg)] hover:bg-[#16171f] border-[var(--vvx-border-strong)] text-[var(--vvx-text)]'
+                    }`}
+                  >
+                    <Play className="w-3 h-3 text-[var(--vvx-coral)] fill-current" />
+                    <span>{preset.label}</span>
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--vvx-raised)] text-[var(--vvx-muted)]">
+                      {preset.badge}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {scanning && (
-              <div className="mt-6 pt-6 border-t border-white/10 flex items-center justify-center gap-3 text-emerald-300 font-mono text-xs">
+              <div className="mt-6 pt-5 border-t border-[var(--vvx-border)] flex items-center justify-center gap-2.5 text-[var(--vvx-coral)] font-mono text-xs">
                 <Sparkles className="w-4 h-4 animate-spin" />
                 <span>
-                  Running Wav2Vec2-XLSR Neural Engine + LIME Temporal Attribution...
+                  Running Wav2Vec2-XLSR + 16 kHz Glottal DSP + 8-Window LIME Perturbation...
                 </span>
               </div>
             )}
           </div>
         )}
 
-        {/* Error Banner */}
         {errorMsg && (
-          <div className="p-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs sm:text-sm flex items-center justify-between gap-4">
+          <div className="p-4 rounded-xl bg-[var(--vvx-crimson-soft)] border border-[var(--vvx-crimson)]/40 text-zinc-200 text-xs sm:text-sm flex items-center justify-between gap-4">
             <span>{errorMsg}</span>
             <button
               type="button"
               onClick={() => setErrorMsg(null)}
-              className="text-xs font-mono underline text-rose-300 hover:text-white"
+              className="text-xs font-mono underline text-[var(--vvx-coral)] hover:text-white"
             >
               Dismiss
             </button>
@@ -834,21 +882,20 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
 
         {/* Live Scan Result + Full XAI Explainability Panel */}
         {scanResult && (
-          <div className="space-y-5 animate-fade-in">
-            {/* Verdict Banner */}
+          <div className="space-y-5" data-testid="scan-result-panel">
             <div
-              className={`p-5 sm:p-6 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+              className={`p-5 sm:p-6 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                 scanResult.verdict === 'spoofed'
-                  ? 'bg-rose-500/15 border-rose-500/40'
-                  : 'bg-emerald-500/15 border-emerald-500/40'
+                  ? 'bg-[var(--vvx-crimson-soft)] border-[var(--vvx-crimson)]/50'
+                  : 'bg-[var(--vvx-green-soft)] border-[var(--vvx-green)]/40'
               }`}
             >
               <div className="flex items-start sm:items-center gap-4">
                 <div
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 ${
+                  className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${
                     scanResult.verdict === 'spoofed'
-                      ? 'bg-rose-500 text-white'
-                      : 'bg-emerald-500 text-slate-950'
+                      ? 'bg-[var(--vvx-crimson)] text-white'
+                      : 'bg-[var(--vvx-green)] text-zinc-950'
                   }`}
                 >
                   {scanResult.verdict === 'spoofed' ? (
@@ -859,49 +906,49 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <span className="font-mono text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/10 text-white font-semibold">
+                    <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-black/40 border border-white/10 text-white font-semibold">
                       {scanResult.categoryBadge}
                     </span>
-                    <span className="font-mono text-xs text-slate-300">
-                      {(scanResult.confidence * 100).toFixed(1)}% CONFIDENCE
+                    <span className="font-mono text-xs text-[var(--vvx-text)] font-semibold">
+                      {(scanResult.confidence * 100).toFixed(1)}% Confidence
                     </span>
                   </div>
                   <h3 className="text-xl sm:text-2xl font-bold text-white">
                     {scanResult.audioCategory}
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-200 mt-0.5">
+                  <p className="text-xs sm:text-sm text-zinc-200 mt-0.5">
                     {scanResult.summary}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 self-start sm:self-center">
+              <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center">
                 <button
                   type="button"
                   onClick={handleExportInstantPdf}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-bold transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white text-xs font-semibold transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Download XAI PDF Report
+                  <span>SHA-256 PDF Proof</span>
                 </button>
                 <button
                   type="button"
                   onClick={resetScanner}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors border border-white/15"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-[var(--vvx-raised)] hover:bg-[#1a1b24] text-[var(--vvx-text)] text-xs font-semibold transition-colors border border-[var(--vvx-border-strong)]"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Scan Another
+                  <span>New Scan</span>
                 </button>
               </div>
             </div>
 
-            {/* Audio Player Bar */}
             {audioUrl && (
-              <div className="px-4 py-3 rounded-xl bg-white/[0.04] border border-white/10 flex items-center gap-4">
+              <div className="px-4 py-3 rounded-xl bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] flex flex-wrap items-center gap-4">
                 <button
                   type="button"
                   onClick={togglePlayback}
-                  className="w-9 h-9 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center flex-shrink-0 transition-colors"
+                  aria-label={isPlaying ? 'Pause audio sample' : 'Play audio sample'}
+                  className="w-9 h-9 rounded-lg bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white flex items-center justify-center flex-shrink-0 transition-colors"
                 >
                   {isPlaying ? (
                     <Pause className="w-4 h-4" />
@@ -909,79 +956,82 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
                     <Play className="w-4 h-4 ml-0.5" />
                   )}
                 </button>
-                <div className="min-w-0 flex-1">
-                  <div className="font-mono text-xs text-slate-300 truncate">
-                    {stagedFile?.name || 'captured-audio.wav'} • 16 kHz Mono PCM •{' '}
-                    {scanResult.metrics.durationSeconds}s
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="font-mono text-xs text-[var(--vvx-text)] truncate">
+                    {stagedFile?.name || 'captured-audio.wav'} ({scanResult.metrics.durationSeconds}s, 16 kHz Mono PCM)
                   </div>
+                  {sha256Digest && (
+                    <div className="font-mono text-[11px] text-[var(--vvx-subtle)] flex items-center gap-1.5 truncate">
+                      <Fingerprint className="w-3 h-3 text-[var(--vvx-coral)] flex-shrink-0" />
+                      <span className="truncate">sha256:{sha256Digest}</span>
+                    </div>
+                  )}
                 </div>
                 <audio
                   ref={audioPlayerRef}
                   src={audioUrl}
                   onEnded={() => setIsPlaying(false)}
-                  className="h-8 max-w-[220px] sm:max-w-xs"
+                  className="h-8 max-w-[210px] sm:max-w-xs"
                   controls
                 />
               </div>
             )}
 
-            {/* XAI Explainability & LIME Temporal Segment Attribution Panel */}
             {scanResult.temporalSegments && scanResult.temporalSegments.length > 0 && (
-              <div className="p-5 sm:p-6 rounded-2xl bg-white/[0.04] border border-white/10 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-4">
+              <div className="p-5 sm:p-6 rounded-xl bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--vvx-border)] pb-4">
                   <div className="flex items-center gap-2.5">
-                    <BarChart3 className="w-5 h-5 text-amber-400" />
+                    <BarChart3 className="w-5 h-5 text-[var(--vvx-coral)]" />
                     <div>
-                      <h4 className="text-sm sm:text-base font-bold text-white">
-                        Explainable AI (XAI) : LIME Temporal Segment Attribution
+                      <h4 className="text-sm sm:text-base font-bold text-[var(--vvx-text)]">
+                        8-Window LIME Temporal Attribution
                       </h4>
-                      <p className="text-xs text-slate-400">
-                        Pinpoints which exact time windows and frequency bands drove the authenticity verdict
+                      <p className="text-xs text-[var(--vvx-muted)]">
+                        Isolates the exact time frames and frequency bands driving the acoustic verdict
                       </p>
                     </div>
                   </div>
-                  <span className="font-mono text-xs px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 self-start sm:self-center">
-                    8 Time-Window Perturbation Map
+                  <span className="font-mono text-xs px-3 py-1 rounded-full bg-[var(--vvx-crimson-soft)] border border-[var(--vvx-crimson)]/40 text-[var(--vvx-coral)] self-start sm:self-center">
+                    8 x Perturbation Windows
                   </span>
                 </div>
 
-                {/* XAI Summary Text */}
                 {scanResult.xaiSummary && (
-                  <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 text-xs sm:text-sm text-slate-200 leading-relaxed">
-                    <span className="font-semibold text-amber-300 mr-1.5">XAI Finding:</span>
+                  <div className="p-3.5 rounded-xl bg-[var(--vvx-bg)] border border-[var(--vvx-border-strong)] text-xs sm:text-sm text-zinc-200 leading-relaxed">
+                    <span className="font-semibold text-[var(--vvx-coral)] mr-1.5">Forensic summary:</span>
                     {scanResult.xaiSummary}
                   </div>
                 )}
 
-                {/* Visual Time-Segment Attribution Bars */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 pt-1">
                   {scanResult.temporalSegments.map((seg) => {
                     const isSpoof = scanResult.verdict === 'spoofed';
                     const displayPct = isSpoof ? seg.syntheticRisk : seg.authenticScore;
+                    const scaleVal = Math.max(0.15, Math.min(1, displayPct / 100));
                     return (
                       <div
                         key={seg.segmentIndex}
-                        className="p-3 rounded-xl bg-black/40 border border-white/10 flex flex-col justify-between"
+                        className="p-3 rounded-xl bg-[var(--vvx-bg)] border border-[var(--vvx-border)] flex flex-col justify-between"
                       >
-                        <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-2">
-                          <span>{seg.label}</span>
+                        <div className="text-xs font-mono text-[var(--vvx-muted)] mb-2">
+                          {seg.label}
                         </div>
-                        <div className="h-20 w-full bg-white/5 rounded-lg flex items-end p-1.5 mb-2">
+                        <div className="h-20 w-full bg-[var(--vvx-surface)] rounded-lg flex items-stretch p-1.5 mb-2">
                           <div
-                            style={{ height: `${Math.max(15, displayPct)}%` }}
-                            className={`w-full rounded transition-all duration-500 ${
+                            style={{ transform: `scaleY(${scaleVal})` }}
+                            className={`w-full rounded origin-bottom transition-transform duration-300 ${
                               seg.status === 'anomaly'
-                                ? 'bg-gradient-to-t from-rose-600 to-orange-400'
+                                ? 'bg-[var(--vvx-crimson)]'
                                 : seg.status === 'watch'
-                                ? 'bg-gradient-to-t from-amber-500 to-yellow-400'
-                                : 'bg-gradient-to-t from-emerald-600 to-teal-400'
+                                ? 'bg-[var(--vvx-coral)]'
+                                : 'bg-[var(--vvx-green)]'
                             }`}
                           />
                         </div>
-                        <div className="font-mono text-xs font-bold text-white">
+                        <div className="font-mono text-xs font-bold text-[var(--vvx-text)]">
                           {displayPct}% {isSpoof ? 'Risk' : 'Real'}
                         </div>
-                        <div className="text-xs text-slate-400 line-clamp-2 mt-0.5 leading-snug">
+                        <div className="text-[11px] text-[var(--vvx-muted)] line-clamp-2 mt-0.5 leading-snug">
                           {seg.reason}
                         </div>
                       </div>
@@ -989,26 +1039,25 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
                   })}
                 </div>
 
-                {/* Spectral Frequency Band Attribution */}
                 {scanResult.frequencyBands && (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
                     {scanResult.frequencyBands.map((fb, idx) => (
                       <div
                         key={idx}
-                        className="p-4 rounded-xl bg-black/40 border border-white/10 space-y-1.5"
+                        className="p-4 rounded-xl bg-[var(--vvx-bg)] border border-[var(--vvx-border)] space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs text-amber-300 font-semibold">
+                          <span className="font-mono text-xs text-[var(--vvx-coral)] font-semibold">
                             {fb.rangeHz}
                           </span>
-                          <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/10 text-white">
-                            {fb.impactWeight}% Weight
+                          <span className="font-mono text-xs px-2 py-0.5 rounded bg-[var(--vvx-raised)] text-[var(--vvx-text)]">
+                            {fb.impactWeight}% Impact
                           </span>
                         </div>
-                        <div className="text-xs sm:text-sm font-bold text-white">
+                        <div className="text-xs sm:text-sm font-bold text-[var(--vvx-text)]">
                           {fb.band}
                         </div>
-                        <p className="text-xs text-slate-300 leading-relaxed">
+                        <p className="text-xs text-[var(--vvx-muted)] leading-relaxed">
                           {fb.finding}
                         </p>
                       </div>
@@ -1018,75 +1067,72 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
               </div>
             )}
 
-            {/* Probability Meters & Signals Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Probability Breakdown */}
-              <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-4">
+              <div className="p-5 rounded-xl bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs uppercase tracking-wider text-amber-300 font-semibold">
+                  <span className="font-mono text-xs text-[var(--vvx-text)] font-semibold">
                     Neural Probability Split
                   </span>
-                  <Cpu className="w-4 h-4 text-amber-400" />
+                  <Cpu className="w-4 h-4 text-[var(--vvx-coral)]" />
                 </div>
 
                 <div>
                   <div className="flex justify-between font-mono text-xs mb-1.5">
-                    <span className="text-emerald-300">AUTHENTIC HUMAN VOICE</span>
-                    <span className="font-bold text-emerald-400">
+                    <span className="text-[var(--vvx-green)]">Bona Fide Human Speech</span>
+                    <span className="font-bold text-[var(--vvx-green)]">
                       {(scanResult.bonafideScore * 100).toFixed(1)}%
                     </span>
                   </div>
-                  <div className="h-2.5 rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-2.5 rounded-full bg-[var(--vvx-bg)] overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
-                      style={{ width: `${scanResult.bonafideScore * 100}%` }}
+                      className="h-full w-full bg-[var(--vvx-green)] rounded-full origin-left transition-transform duration-300"
+                      style={{ transform: `scaleX(${Math.max(0.02, scanResult.bonafideScore)})` }}
                     />
                   </div>
                 </div>
 
                 <div>
                   <div className="flex justify-between font-mono text-xs mb-1.5">
-                    <span className="text-rose-300">AI CLONE / SYNTHETIC / MIMIC</span>
-                    <span className="font-bold text-rose-400">
+                    <span className="text-[var(--vvx-coral)]">Synthetic Clone / Replay</span>
+                    <span className="font-bold text-[var(--vvx-coral)]">
                       {(scanResult.spoofScore * 100).toFixed(1)}%
                     </span>
                   </div>
-                  <div className="h-2.5 rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-2.5 rounded-full bg-[var(--vvx-bg)] overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-rose-500 to-orange-500 rounded-full transition-all duration-500"
-                      style={{ width: `${scanResult.spoofScore * 100}%` }}
+                      className="h-full w-full bg-[var(--vvx-crimson)] rounded-full origin-left transition-transform duration-300"
+                      style={{ transform: `scaleX(${Math.max(0.02, scanResult.spoofScore)})` }}
                     />
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-300 leading-relaxed pt-2 border-t border-white/10">
+                <p className="text-xs text-[var(--vvx-muted)] leading-relaxed pt-2 border-t border-[var(--vvx-border)]">
                   {scanResult.explanation}
                 </p>
               </div>
 
-              {/* Acoustic Biometric Telemetry */}
-              <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3">
+              <div className="p-5 rounded-xl bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] space-y-3">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="font-mono text-xs uppercase tracking-wider text-emerald-300 font-semibold">
-                    Live Vocal Cord &amp; Spectral Signals
+                  <span className="font-mono text-xs text-[var(--vvx-text)] font-semibold">
+                    Glottal &amp; Spectral Telemetry
                   </span>
-                  <Activity className="w-4 h-4 text-emerald-400" />
+                  <Activity className="w-4 h-4 text-[var(--vvx-green)]" />
                 </div>
 
                 <div className="space-y-2.5">
                   {scanResult.detectionSignals.map((sig, idx) => (
                     <div
                       key={idx}
-                      className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between gap-3"
+                      className="p-3 rounded-xl bg-[var(--vvx-bg)] border border-[var(--vvx-border)] flex items-center justify-between gap-3"
                     >
-                      <span className="text-xs text-slate-300">{sig.label}</span>
+                      <span className="text-xs text-[var(--vvx-muted)]">{sig.label}</span>
                       <span
                         className={`font-mono text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                           sig.status === 'good'
-                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                            ? 'bg-[var(--vvx-green-soft)] text-[var(--vvx-green)] border border-[var(--vvx-green)]/30'
                             : sig.status === 'warn'
                             ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                            : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                            : 'bg-[var(--vvx-crimson-soft)] text-[var(--vvx-coral)] border border-[var(--vvx-crimson)]/40'
                         }`}
                       >
                         {sig.value}

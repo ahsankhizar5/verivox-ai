@@ -198,7 +198,7 @@ export default function ContactPage() {
                         placeholder="How can we help your team?"
                         value={formData.message}
                         onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-white/10 hover:border-white/15 focus:outline-none focus:ring-2 focus:ring-primary-600/15 focus:border-amber-400 bg-[#141210] text-white text-sm placeholder:text-stone-400 transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-white/10 hover:border-white/15 focus:outline-none focus:ring-2 focus:ring-primary-600/15 focus:border-amber-400 bg-[#141210] text-white text-sm placeholder:text-stone-400 transition-colors"
                         required
                       />
                     </div>

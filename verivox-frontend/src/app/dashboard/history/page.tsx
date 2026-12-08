@@ -241,7 +241,7 @@ export default function HistoryPage() {
                             {(detection.confidence * 100).toFixed(2)}% conf
                           </div>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-all" />
+                        <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-amber-400 group-hover:translate-x-0.5 transition-colors" />
                       </div>
                     </div>
                   </Link>

@@ -101,7 +101,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onClose }) => {
               onClick={handleLinkClick}
               className={`
                 flex items-center gap-3 px-3.5 py-2.5 rounded-xl
-                transition-all duration-150 text-sm
+                transition-colors duration-150 text-sm
                 ${
                   isActive
                     ? 'bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-stone-950 font-bold shadow-sm'
@@ -139,7 +139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onClose }) => {
             handleLinkClick();
             logout();
           }}
-          className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-stone-300 hover:bg-white/10 hover:text-white transition-all duration-150 w-full text-sm"
+          className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-stone-300 hover:bg-white/10 hover:text-white transition-colors duration-150 w-full text-sm"
         >
           <LogOut className="w-4 h-4 flex-shrink-0" />
           <span>Sign Out</span>

@@ -4,49 +4,72 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --vvx-bg: #070709;
+    --vvx-surface: #0e0f13;
+    --vvx-raised: #121318;
+    --vvx-border: #1c1d24;
+    --vvx-border-strong: #22232d;
+    --vvx-crimson: #c82814;
+    --vvx-crimson-hover: #dc351e;
+    --vvx-crimson-soft: rgba(200, 40, 20, 0.14);
+    --vvx-coral: #ff6b4a;
+    --vvx-green: #4ade80;
+    --vvx-green-soft: rgba(74, 222, 128, 0.14);
+    --vvx-amber: #fbbf24;
+    --vvx-text: #f4f4f6;
+    --vvx-muted: #a1a1aa;
+    --vvx-subtle: #71717a;
+    --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+    --font-mono: var(--font-geist-mono), 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     --font-inter: var(--font-sans);
   }
 
+  html,
   body {
-    @apply bg-secondary-50 text-secondary-900 antialiased;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-  }
-
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-semibold tracking-tight text-secondary-950;
-  }
-
-  h1 {
-    @apply text-4xl lg:text-5xl;
-    letter-spacing: -0.03em;
-  }
-
-  h2 {
-    @apply text-3xl lg:text-4xl;
-    letter-spacing: -0.025em;
-  }
-
-  h3 {
-    @apply text-2xl lg:text-3xl;
-    letter-spacing: -0.02em;
-  }
-
-  h4 {
-    @apply text-xl lg:text-2xl;
-  }
-
-  h5 {
-    @apply text-lg lg:text-xl;
-  }
-
-  h6 {
-    @apply text-base lg:text-lg;
+    overflow-x: clip;
+    background-color: var(--vvx-bg);
+    color: var(--vvx-text);
   }
 
   html {
     scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--vvx-text);
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--vvx-coral);
+    outline-offset: 2px;
+    transition: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
@@ -64,19 +87,14 @@
     display: none;
   }
 
-  /* Precision architectural grid backgrounds */
-  .bg-grid-light {
-    background-size: 40px 40px;
-    background-image: 
-      linear-gradient(to right, rgba(24, 24, 27, 0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(24, 24, 27, 0.04) 1px, transparent 1px);
+  .vvx-crimson-horizon {
+    background-image:
+      radial-gradient(64% 46% at 50% 0%, rgba(200, 40, 20, 0.24) 0%, rgba(200, 40, 20, 0.06) 52%, rgba(7, 7, 9, 0) 100%);
   }
 
-  .bg-grid-dark {
-    background-size: 40px 40px;
-    background-image: 
-      linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  .vvx-bento-card {
+    background-color: var(--vvx-surface);
+    border: 1px solid var(--vvx-border-strong);
   }
 
   .font-mono-tabular {

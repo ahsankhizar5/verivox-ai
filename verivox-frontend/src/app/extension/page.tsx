@@ -204,21 +204,21 @@ export default function ExtensionStorePage() {
                     <button
                       type="button"
                       onClick={() => runSamplePreset('human_mic')}
-                      className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 text-xs font-bold transition-all"
+                      className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 text-xs font-bold transition-colors"
                     >
                       Test Live Human Voice
                     </button>
                     <button
                       type="button"
                       onClick={() => runSamplePreset('ai_clone')}
-                      className="px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/30 text-xs font-bold transition-all"
+                      className="px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/30 text-xs font-bold transition-colors"
                     >
                       Test AI Voice Clone (TTS)
                     </button>
                     <button
                       type="button"
                       onClick={() => runSamplePreset('voice_mimic')}
-                      className="px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-400/30 text-xs font-bold transition-all"
+                      className="px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-400/30 text-xs font-bold transition-colors"
                     >
                       Test RVC Voice Mimicry
                     </button>
@@ -240,7 +240,7 @@ export default function ExtensionStorePage() {
                     <a
                       href="/VeriVox-Extension.zip"
                       download="VeriVox-Extension.zip"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-stone-950 font-bold text-xs hover:brightness-110 transition-all flex-shrink-0"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-stone-950 font-bold text-xs hover:brightness-110 transition-colors flex-shrink-0"
                     >
                       <Download className="w-4 h-4" />
                       Download Toolbar Bundle (.zip)
@@ -306,7 +306,7 @@ export default function ExtensionStorePage() {
                           type="button"
                           onClick={startLiveMic}
                           disabled={isScanning}
-                          className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-stone-950 font-extrabold text-xs shadow-md hover:brightness-110 transition-all"
+                          className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-stone-950 font-extrabold text-xs shadow-md hover:brightness-110 transition-colors"
                         >
                           <Mic className="w-5 h-5" />
                           <span>Record Live Mic</span>
@@ -328,7 +328,7 @@ export default function ExtensionStorePage() {
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={isScanning || isRecording}
-                        className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl bg-[#161411] hover:bg-white/10 text-stone-100 border border-white/15 font-bold text-xs transition-all"
+                        className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl bg-[#161411] hover:bg-white/10 text-stone-100 border border-white/15 font-bold text-xs transition-colors"
                       >
                         <Upload className="w-5 h-5 text-amber-400" />
                         <span>Upload Audio File</span>
@@ -349,7 +349,7 @@ export default function ExtensionStorePage() {
                         {bars.map((h, i) => (
                           <div
                             key={i}
-                            className="flex-1 rounded-full bg-gradient-to-t from-amber-500 to-emerald-400 transition-all duration-100"
+                            className="flex-1 rounded-full bg-gradient-to-t from-amber-500 to-emerald-400 transition-colors duration-100"
                             style={{ height: `${h}%` }}
                           />
                         ))}

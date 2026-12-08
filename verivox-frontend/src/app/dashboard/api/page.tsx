@@ -234,7 +234,7 @@ console.log(await res.json());`;
                     key={item.id}
                     type="button"
                     onClick={() => setSelectedPreset(item.id as any)}
-                    className={`px-3 py-2 rounded-xl font-mono text-xs font-bold border transition-all ${
+                    className={`px-3 py-2 rounded-xl font-mono text-xs font-bold border transition-colors ${
                       selectedPreset === item.id
                         ? 'bg-secondary-950 text-amber-300 border-secondary-950'
                         : 'bg-[#0b0a09] text-stone-300 border-white/10'

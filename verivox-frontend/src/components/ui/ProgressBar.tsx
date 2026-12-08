@@ -43,7 +43,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
       )}
       <div className={cn('w-full bg-secondary-200 rounded-full overflow-hidden', sizes[size])}>
         <div
-          className={cn('h-full transition-all duration-300 ease-out rounded-full', variants[variant])}
+          className={cn('h-full transition-colors duration-300 ease-out rounded-full', variants[variant])}
           style={{ width: `${percentage}%` }}
           role="progressbar"
           aria-valuenow={value}

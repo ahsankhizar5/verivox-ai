@@ -683,7 +683,7 @@ export default function ResultDetailPage({ params }: { params: { id: string } })
                 </div>
                 <div className="h-2.5 bg-rose-500/20 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-danger-600 rounded-full transition-all"
+                    className="h-full bg-danger-600 rounded-full transition-colors"
                     style={{
                       width: `${
                         (result.xai.confidenceBreakdown.spoof || 0) * 100
@@ -707,7 +707,7 @@ export default function ResultDetailPage({ params }: { params: { id: string } })
                 </div>
                 <div className="h-2.5 bg-success-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-success-600 rounded-full transition-all"
+                    className="h-full bg-success-600 rounded-full transition-colors"
                     style={{
                       width: `${
                         (result.xai.confidenceBreakdown.bona_fide || 0) * 100
