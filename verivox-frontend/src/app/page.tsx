@@ -2,24 +2,93 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import { Navbar, Footer } from '@/components/layout';
 import { ScannerStudio } from '@/components/ScannerStudio';
 import {
-  ShieldCheck,
-  Activity,
-  Cpu,
+  AcousticOscilloscopeCanvas,
+  type SignalProfile,
+} from '@/components/kinetic/AcousticOscilloscopeCanvas';
+import { ScrollPipelineSection } from '@/components/kinetic/ScrollPipelineSection';
+import { SpotlightCard } from '@/components/kinetic/SpotlightCard';
+import {
   Play,
+  Check,
+  Terminal,
+  ExternalLink,
   Smartphone,
   Puzzle,
-  Globe,
-  Check,
+  Copy,
 } from 'lucide-react';
 
-const THREAT_STREAM_BARS = [24, 62, 78, 54, 20, 58, 72, 92, 52, 22, 68, 28];
+const HERO_PROFILES: Record<
+  SignalProfile,
+  {
+    label: string;
+    verdict: string;
+    confidence: string;
+    peakWindow: string;
+    bars: number[];
+    isSpoof: boolean;
+  }
+> = {
+  ai_clone: {
+    label: 'AI Voice Clone',
+    verdict: 'AI_VOICE_CLONE',
+    confidence: '0.9916',
+    peakWindow: '0.8s to 1.6s (3.2-8 kHz)',
+    bars: [28, 54, 88, 96, 62, 36, 74, 40],
+    isSpoof: true,
+  },
+  human_live: {
+    label: 'Human Speech',
+    verdict: 'BONA_FIDE_HUMAN',
+    confidence: '0.9640',
+    peakWindow: '0.0s to 3.2s (80-320 Hz F0)',
+    bars: [20, 26, 18, 24, 16, 22, 19, 21],
+    isSpoof: false,
+  },
+  speaker_replay: {
+    label: 'Speaker Replay',
+    verdict: 'REPLAY_SPOOF',
+    confidence: '0.8920',
+    peakWindow: '1.2s to 2.0s (Room Reverb)',
+    bars: [34, 62, 76, 84, 70, 56, 68, 44],
+    isSpoof: true,
+  },
+};
 
-const ANCHOR_WAVE_BARS = [24, 38, 56, 44, 64, 78, 58, 86];
+const SDK_SNIPPETS = {
+  curl: `curl -X POST https://verivox.studio/api/v1/verify \\
+  -H "Authorization: Bearer vv_live_sandbox_demo" \\
+  -F "file=@recording.wav" \\
+  -F "captureMode=file_upload"`,
+  python: `import requests
+
+res = requests.post(
+    "https://ahsankhizar-assist-x-backend.hf.space/predict",
+    headers={"X-API-Key": "your_space_api_secret"},
+    files={"file": open("recording.wav", "rb")},
+    data={"engine_mode": "aasist"},
+)
+print(res.json())`,
+  typescript: `const form = new FormData();
+form.append('file', wavFile);
+form.append('engineMode', 'wav2vec2');
+
+const res = await fetch('/api/live-scan', {
+  method: 'POST',
+  body: form,
+});
+const { data } = await res.json();`,
+} as const;
 
 export default function HomePage() {
+  const [heroProfile, setHeroProfile] = useState<SignalProfile>('ai_clone');
+  const [heroEngine, setHeroEngine] = useState<'wav2vec2' | 'aasist' | 'ensemble'>('wav2vec2');
+  const [sdkTab, setSdkTab] = useState<keyof typeof SDK_SNIPPETS>('curl');
+  const [copiedSdk, setCopiedSdk] = useState(false);
+
   const [livePingPayload, setLivePingPayload] = useState<{
     classification: string;
     confidence: number;
@@ -28,11 +97,13 @@ export default function HomePage() {
     requestId?: string;
   }>({
     classification: 'AI_VOICE_CLONE',
-    confidence: 96.4,
+    confidence: 99.1,
     jitterPct: 0.31,
     vocoderBand: '3.2 to 8.0 kHz HiFi-GAN lock',
   });
   const [pingLoading, setPingLoading] = useState(false);
+
+  const activeHero = HERO_PROFILES[heroProfile];
 
   const handlePingVerifyApi = async (preset: 'ai_clone' | 'human_mic') => {
     setPingLoading(true);
@@ -65,130 +136,251 @@ export default function HomePage() {
     }
   };
 
+  const handleCopySnippet = () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(SDK_SNIPPETS[sdkTab]).catch(() => {});
+      setCopiedSdk(true);
+      setTimeout(() => setCopiedSdk(false), 1800);
+    }
+  };
+
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[var(--vvx-bg)] text-[var(--vvx-text)]">
       <Navbar />
 
       <main className="flex-1">
-        {/* Hero + 3 Bento Telemetry Cards (Purist Startup 01) */}
-        <section className="vvx-crimson-horizon border-b border-[var(--vvx-border)] pt-12 pb-16 sm:pt-16 sm:pb-20">
+        {/* Concept 1: Resend Editorial Noir Split Hero + Live Acoustic Stage */}
+        <section className="vvx-crimson-horizon border-b border-[var(--vvx-border)] pt-14 pb-20 sm:pt-20 sm:pb-24">
           <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="max-w-3xl mx-auto text-center">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] text-xs font-medium text-[var(--vvx-muted)] mb-6">
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--vvx-coral)]" />
-                <span>New Release: VeriVox v2.2 Real-Time Voice Shield</span>
-              </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+              {/* Left Editorial Serif Column */}
+              <motion.div
+                initial={{ opacity: 0.96, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                className="lg:col-span-6 space-y-6"
+              >
+                <h1 className="font-editorial text-6xl sm:text-7xl lg:text-[86px] leading-[0.95] text-white text-balance">
+                  Verify every voice in real time.
+                </h1>
 
-              <h1 className="text-4xl sm:text-6xl lg:text-[64px] font-extrabold tracking-[-0.035em] leading-[1.05] text-[var(--vvx-text)] mb-5 text-balance">
-                The Voice Security Platform Built for{' '}
-                <span className="text-[var(--vvx-coral)]">Real-Time Trust</span>
-              </h1>
+                <p className="text-base sm:text-lg text-[var(--vvx-muted)] leading-relaxed max-w-xl">
+                  We paired our trained 759K-parameter 0.497% EER research model with a fast pretrained Wav2Vec2 plus 16 kHz glottal DSP engine. Switch engines live with 8-window LIME waveform proof.
+                </p>
 
-              <p className="text-base sm:text-lg text-[var(--vvx-muted)] max-w-2xl mx-auto leading-relaxed mb-8">
-                Detect AI voice clones, neural TTS fraud, and speaker replays across live calls, KYC onboarding, and mobile apps before high-risk actions clear.
-              </p>
+                <div className="flex flex-wrap items-center gap-4 pt-2">
+                  <a
+                    href="#live-scanner"
+                    className="inline-flex items-center justify-center px-6 py-3 rounded-xl vvx-keycap text-white font-semibold text-sm"
+                  >
+                    Launch Live Scanner
+                  </a>
+                  <Link
+                    href="/research"
+                    className="inline-flex items-center gap-2 px-4 py-3 font-mono text-xs sm:text-sm text-[var(--vvx-muted)] hover:text-white transition-colors"
+                  >
+                    <span>Read Paper &amp; Weights (0.497% EER)</span>
+                  </Link>
+                </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 mb-12">
-                <a
-                  href="#live-scanner"
-                  className="inline-flex items-center justify-center px-6 py-3 rounded-full bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white font-semibold text-sm transition-colors"
-                >
-                  Launch Live Scanner
-                </a>
-                <Link
-                  href="/enterprise"
-                  className="inline-flex items-center justify-center px-6 py-3 rounded-full bg-[var(--vvx-surface)] hover:bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] text-[var(--vvx-text)] font-semibold text-sm transition-colors"
-                >
-                  Get Free API Key
-                </Link>
-              </div>
-            </div>
-
-            {/* 3-Column Bento Telemetry Row */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-12">
-              <div className="md:col-span-3 vvx-bento-card rounded-2xl p-6 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-xs text-[var(--vvx-muted)] mb-4">
-                  <span>v1.0 AASIST-X (759K)</span>
-                  <ShieldCheck className="w-4 h-4 text-[var(--vvx-coral)]" />
-                </div>
-                <div className="font-mono-tabular text-3xl sm:text-4xl font-bold text-[var(--vvx-text)] mb-2">
-                  0.497%
-                </div>
-                <div className="font-mono text-xs text-[var(--vvx-green)]">
-                  40.1% lower EER vs vanilla AASIST
-                </div>
-              </div>
-
-              <div className="md:col-span-3 vvx-bento-card rounded-2xl p-6 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-xs text-[var(--vvx-muted)] mb-4">
-                  <span>v2.2 Real-Time Edge</span>
-                  <Activity className="w-4 h-4 text-[var(--vvx-coral)]" />
-                </div>
-                <div className="font-mono-tabular text-3xl sm:text-4xl font-bold text-[var(--vvx-text)] mb-2">
-                  &lt; 800 ms
-                </div>
-                <div className="font-mono text-xs text-[var(--vvx-coral)]">
-                  Pretrained Wav2Vec2 + 16 kHz DSP
-                </div>
-              </div>
-
-              <div className="md:col-span-6 vvx-bento-card rounded-2xl p-6 flex flex-col justify-between">
-                <div className="flex items-start justify-between gap-3 mb-4">
+                {/* Verified Proof Telemetry Strip */}
+                <div className="grid grid-cols-3 gap-4 sm:gap-6 pt-7 border-t border-[var(--vvx-border)] max-w-lg">
                   <div>
-                    <div className="text-xs text-[var(--vvx-muted)] mb-1">
-                      Live Threat Stream: SIP Call #4092
+                    <div className="font-mono-tabular text-xl sm:text-3xl font-semibold text-white whitespace-nowrap">
+                      0.497%
                     </div>
-                    <div className="text-sm sm:text-base font-bold text-[var(--vvx-text)]">
-                      ElevenLabs Clone Blocked (96.4% Spoof Risk)
+                    <div className="text-[11px] sm:text-xs text-[var(--vvx-subtle)] mt-1">
+                      ASVspoof 19 LA EER
                     </div>
                   </div>
-                  <span className="font-mono text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--vvx-crimson-soft)] border border-[var(--vvx-crimson)]/50 text-[var(--vvx-coral)]">
-                    BLOCKED
-                  </span>
+                  <div>
+                    <div className="font-mono-tabular text-xl sm:text-3xl font-semibold text-white whitespace-nowrap">
+                      759K
+                    </div>
+                    <div className="text-[11px] sm:text-xs text-[var(--vvx-subtle)] mt-1">
+                      ASP + MFM Params
+                    </div>
+                  </div>
+                  <div>
+                    <div className="font-mono-tabular text-xl sm:text-3xl font-semibold text-[var(--vvx-green)] whitespace-nowrap">
+                      &lt; 800 ms
+                    </div>
+                    <div className="text-[11px] sm:text-xs text-[var(--vvx-subtle)] mt-1">
+                      Live Edge Verdict
+                    </div>
+                  </div>
                 </div>
+              </motion.div>
 
-                <div className="h-12 flex items-stretch justify-between gap-1.5 pt-1">
-                  {THREAT_STREAM_BARS.map((val, idx) => (
-                    <div
-                      key={idx}
-                      style={{ transform: `scaleY(${val / 100})` }}
-                      className={`flex-1 rounded-sm origin-bottom ${
-                        val >= 50 ? 'bg-[var(--vvx-coral)]' : 'bg-[#22232D]'
-                      }`}
-                    />
-                  ))}
+              {/* Right Interactive Hero Forensic Stage (Live Oscilloscope + LIME + JSON) */}
+              <motion.div
+                initial={{ opacity: 0.96, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+                className="lg:col-span-6"
+              >
+                <div className="rounded-2xl vvx-bento-card p-5 sm:p-6 space-y-5 shadow-[0_28px_80px_rgba(0,0,0,0.85)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--vvx-border)]">
+                    <span className="font-mono text-xs text-[var(--vvx-ice)]">
+                      POST /api/live-scan
+                    </span>
+                    <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-[var(--vvx-green-soft)] text-[var(--vvx-green)]">
+                      200 OK · cloud_ensemble
+                    </span>
+                  </div>
+
+                  {/* Interactive Engine Mode Switcher (Spring layoutId) */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'wav2vec2', shortLabel: 'v2.2 Edge', label: 'v2.2 Real-Time' },
+                        { id: 'aasist', shortLabel: 'v1.0 759K', label: 'v1.0 AASIST-X 759K' },
+                        { id: 'ensemble', shortLabel: 'Ensemble', label: 'Dual Ensemble' },
+                      ] as const
+                    ).map((eng) => {
+                      const active = heroEngine === eng.id;
+                      return (
+                        <button
+                          key={eng.id}
+                          type="button"
+                          onClick={() => setHeroEngine(eng.id)}
+                          className={`relative py-2 px-1.5 sm:px-2 rounded-lg font-mono text-[11px] text-center whitespace-nowrap border transition-colors vvx-press ${
+                            active
+                              ? 'border-[var(--vvx-coral)]/70 text-white'
+                              : 'bg-[var(--vvx-raised)] border-[var(--vvx-border)] text-[var(--vvx-subtle)] hover:text-white'
+                          }`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="hero-engine-pill"
+                              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                              className="absolute inset-0 rounded-lg bg-[var(--vvx-keycap)]"
+                            />
+                          )}
+                          <span className="relative z-10 sm:hidden">{eng.shortLabel}</span>
+                          <span className="relative z-10 hidden sm:inline">{eng.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Live 60fps Acoustic Oscilloscope Canvas + Profile Toggle */}
+                  <div className="rounded-xl bg-[#050608] border border-[var(--vvx-border)] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] text-[var(--vvx-subtle)]">
+                        16 kHz Signal Oscilloscope
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {(['ai_clone', 'human_live', 'speaker_replay'] as const).map((prof) => (
+                          <button
+                            key={prof}
+                            type="button"
+                            onClick={() => setHeroProfile(prof)}
+                            className={`px-2 py-0.5 rounded font-mono text-[10px] border transition-colors vvx-press ${
+                              heroProfile === prof
+                                ? 'bg-[var(--vvx-keycap)] border-white/25 text-white'
+                                : 'border-transparent text-[var(--vvx-subtle)] hover:text-white'
+                            }`}
+                          >
+                            {HERO_PROFILES[prof].label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="h-20 w-full">
+                      <AcousticOscilloscopeCanvas profile={heroProfile} />
+                    </div>
+
+                    {/* 8-Window LIME Preview Bars */}
+                    <div className="h-14 flex items-stretch gap-1.5 pt-1">
+                      {activeHero.bars.map((val, idx) => (
+                        <div key={idx} className="flex-1 flex flex-col justify-end h-full">
+                          <motion.div
+                            initial={false}
+                            animate={{ scaleY: val / 100 }}
+                            transition={{
+                              type: 'spring',
+                              stiffness: 340,
+                              damping: 26,
+                              delay: idx * 0.02,
+                            }}
+                            className={`w-full h-full rounded-sm origin-bottom ${
+                              activeHero.isSpoof
+                                ? val >= 60
+                                  ? 'bg-[var(--vvx-coral)]'
+                                  : 'bg-[#23252E]'
+                                : 'bg-[var(--vvx-green)]/80'
+                            }`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Live JSON Forensic Output */}
+                  <pre className="p-4 rounded-xl bg-[#050608] border border-[var(--vvx-border)] font-mono text-xs leading-relaxed text-zinc-300 overflow-x-auto">
+{`{
+  "verdict": "${activeHero.verdict}",
+  "engine": "${heroEngine}",
+  "confidence": ${activeHero.confidence},
+  "limePeakWindow": "${activeHero.peakWindow}",
+  "sha256Proof": "8f4c...d92a"
+}`}
+                  </pre>
                 </div>
-              </div>
-            </div>
-
-            {/* Embedded Live Interactive Scanner Studio */}
-            <div id="live-scanner" className="scroll-mt-24">
-              <ScannerStudio mode="landing" themeVariant="crimson" />
+              </motion.div>
             </div>
           </div>
         </section>
 
-        {/* Real-Time Pipelines & REST SDK Section */}
-        <section className="py-20 border-b border-[var(--vvx-border)] bg-[var(--vvx-bg)]">
+        {/* Interactive Dual-Engine Scanner Studio (#live-scanner) */}
+        <section
+          id="live-scanner"
+          className="py-20 border-b border-[var(--vvx-border)] bg-[var(--vvx-bg)] scroll-mt-16"
+        >
+          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+              <div className="max-w-2xl">
+                <p className="font-mono text-xs text-[var(--vvx-coral)] mb-2">
+                  Live browser verification studio
+                </p>
+                <h2 className="font-editorial text-4xl sm:text-5xl text-white leading-[1.06]">
+                  Test both engines against your own voice.
+                </h2>
+              </div>
+              <p className="text-sm text-[var(--vvx-muted)] max-w-md">
+                Record from your microphone, share browser tab audio, upload a clip, or run our built-in synthetic and human presets right away.
+              </p>
+            </div>
+
+            <ScannerStudio mode="landing" themeVariant="crimson" />
+          </div>
+        </section>
+
+        {/* Layer 2: Scroll-Linked 4-Stage Forensic Pipeline (#pipeline) */}
+        <ScrollPipelineSection />
+
+        {/* Live REST API & Multi-SDK Section */}
+        <section className="py-24 border-b border-[var(--vvx-border)] bg-[var(--vvx-bg)]">
           <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
               <div className="lg:col-span-5 space-y-5">
-                <div className="text-xs font-mono text-[var(--vvx-coral)]">
-                  Real-time pipelines and REST SDK
-                </div>
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--vvx-text)] leading-[1.12]">
-                  Everything you need to turn raw audio into{' '}
-                  <span className="text-[var(--vvx-coral)]">verified trust</span>
+                <p className="font-mono text-xs text-[var(--vvx-coral)]">
+                  Developer-first REST API &amp; SDKs
+                </p>
+                <h2 className="font-editorial text-4xl sm:text-5xl text-white leading-[1.05]">
+                  Integrate voice verification in one request.
                 </h2>
                 <p className="text-sm sm:text-base text-[var(--vvx-muted)] leading-relaxed">
-                  Connect live microphone streams, contact center trunks, or multipart file uploads. VeriVox returns 3-class verdicts, glottal biometrics, and LIME attribution in one JSON payload.
+                  Send any WAV, MP3, FLAC, M4A, WebM, or OGG clip. We normalize audio to 16 kHz mono PCM, route your chosen engine, and return structured LIME attribution JSON.
                 </p>
-                <div className="pt-1 flex flex-wrap items-center gap-3">
+                <div className="pt-2 flex flex-wrap items-center gap-3">
                   <Link
                     href="/enterprise"
-                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white text-sm font-semibold transition-colors"
+                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl vvx-keycap text-white text-sm font-medium"
                   >
-                    Explore API Reference
+                    Open API Playground
                   </Link>
                   <button
                     type="button"
@@ -200,221 +392,109 @@ export default function HomePage() {
                           : 'ai_clone'
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[var(--vvx-surface)] hover:bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] text-xs font-semibold text-[var(--vvx-text)] transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--vvx-surface)] hover:bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] text-xs font-semibold text-white vvx-press"
                   >
                     <Play className="w-3 h-3 text-[var(--vvx-coral)] fill-current" />
-                    <span>{pingLoading ? 'Querying /api/v1/verify...' : 'Toggle Live API Payload'}</span>
+                    <span>{pingLoading ? 'Querying /api/v1/verify...' : 'Ping Live API'}</span>
                   </button>
                 </div>
               </div>
 
-              <div className="lg:col-span-7 vvx-bento-card rounded-2xl p-5 sm:p-6">
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-5">
-                  <div className="sm:col-span-5 space-y-2.5">
-                    <div className="text-xs font-semibold text-[var(--vvx-text)] mb-3">
-                      Active Guard Streams
+              <div className="lg:col-span-7 space-y-4">
+                <div className="vvx-bento-card rounded-2xl overflow-hidden">
+                  <div className="px-4 py-3 border-b border-[var(--vvx-border)] flex items-center justify-between gap-3 bg-[#050608]">
+                    <div className="flex items-center gap-1.5">
+                      {(['curl', 'python', 'typescript'] as const).map((lang) => {
+                        const active = sdkTab === lang;
+                        return (
+                          <button
+                            key={lang}
+                            type="button"
+                            onClick={() => setSdkTab(lang)}
+                            className={`relative px-3 py-1 rounded-md font-mono text-xs transition-colors ${
+                              active ? 'text-white' : 'text-[var(--vvx-subtle)] hover:text-white'
+                            }`}
+                          >
+                            {active && (
+                              <motion.span
+                                layoutId="sdk-lang-pill"
+                                transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                                className="absolute inset-0 rounded-md bg-[var(--vvx-keycap)] border border-white/15"
+                              />
+                            )}
+                            <span className="relative z-10">{lang}</span>
+                          </button>
+                        );
+                      })}
                     </div>
-                    {[
-                      { name: 'KYC Voice Onboarding', alert: false },
-                      { name: 'WhatsApp Audio Note', alert: true },
-                      { name: 'Android Hardware PCM', alert: false },
-                      { name: 'Chrome Extension Shield', alert: false },
-                    ].map((stream) => (
-                      <div
-                        key={stream.name}
-                        className={`px-3.5 py-2.5 rounded-xl border text-xs font-medium flex items-center justify-between ${
-                          stream.alert
-                            ? 'bg-[var(--vvx-crimson-soft)] border-[var(--vvx-crimson)]/50 text-white'
-                            : 'bg-[var(--vvx-raised)] border-[var(--vvx-border-strong)] text-[var(--vvx-muted)]'
-                        }`}
-                      >
-                        <span>{stream.name}</span>
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            stream.alert ? 'bg-[var(--vvx-coral)]' : 'bg-[var(--vvx-green)]'
-                          }`}
-                        />
-                      </div>
-                    ))}
+                    <button
+                      type="button"
+                      onClick={handleCopySnippet}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono text-[var(--vvx-muted)] hover:text-white transition-colors"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>{copiedSdk ? 'Copied' : 'Copy'}</span>
+                    </button>
                   </div>
+                  <pre className="p-5 font-mono text-xs text-zinc-200 overflow-x-auto leading-relaxed">
+                    {SDK_SNIPPETS[sdkTab]}
+                  </pre>
+                </div>
 
-                  <div className="sm:col-span-7 space-y-3">
-                    <div className="grid grid-cols-3 gap-2.5">
-                      <div className="p-3 rounded-xl bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)]">
-                        <div className="text-[11px] text-[var(--vvx-muted)]">Sample Rate</div>
-                        <div className="font-mono text-sm font-bold text-[var(--vvx-text)] mt-0.5">
-                          16 kHz
-                        </div>
-                      </div>
-                      <div className="p-3 rounded-xl bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)]">
-                        <div className="text-[11px] text-[var(--vvx-muted)]">XAI Windows</div>
-                        <div className="font-mono text-sm font-bold text-[var(--vvx-coral)] mt-0.5">
-                          8 x 400 ms
-                        </div>
-                      </div>
-                      <div className="p-3 rounded-xl bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)]">
-                        <div className="text-[11px] text-[var(--vvx-muted)]">Proof Format</div>
-                        <div className="font-mono text-sm font-bold text-[var(--vvx-green)] mt-0.5">
-                          SHA-256
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-[var(--vvx-bg)] border border-[var(--vvx-border-strong)] font-mono text-xs space-y-2">
-                      <div className="flex items-center justify-between text-[11px] text-[var(--vvx-muted)] pb-2 border-b border-[var(--vvx-border)]">
-                        <span>POST /api/v1/verify</span>
-                        <span className="text-[var(--vvx-green)] font-semibold">200 OK</span>
-                      </div>
-                      <pre className="text-[11px] sm:text-xs text-zinc-200 overflow-x-auto leading-relaxed">
+                <div className="vvx-bento-card rounded-2xl p-4 sm:p-5 font-mono text-xs">
+                  <div className="flex items-center justify-between text-[11px] text-[var(--vvx-muted)] pb-2.5 mb-2.5 border-b border-[var(--vvx-border)]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Terminal className="w-3.5 h-3.5 text-[var(--vvx-ice)]" />
+                      <span>POST /api/v1/verify response</span>
+                    </span>
+                    <span className="text-[var(--vvx-green)] font-semibold">200 OK</span>
+                  </div>
+                  <pre className="text-zinc-200 overflow-x-auto leading-relaxed">
 {`{
   "classification": "${livePingPayload.classification}",
   "confidence": ${livePingPayload.confidence},
   "jitterPct": ${livePingPayload.jitterPct},
   "vocoderBand": "${livePingPayload.vocoderBand}"
 }`}
-                      </pre>
-                    </div>
-                  </div>
+                  </pre>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Solid Crimson Anchor Bento Grid (#channels) */}
-        <section id="channels" className="py-20 border-b border-[var(--vvx-border)] bg-[var(--vvx-bg)] scroll-mt-20">
+        {/* Open Research & Self-Hosted Deployments (#deployments) */}
+        <section id="deployments" className="py-24 bg-[var(--vvx-bg)] scroll-mt-20">
           <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-2xl mx-auto mb-12">
-              <div className="text-xs font-mono text-[var(--vvx-coral)] mb-2">
-                Built for security teams
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--vvx-text)]">
-                Defense that <span className="text-[var(--vvx-coral)]">scales</span> across every channel
+            <div className="text-center max-w-2xl mx-auto mb-14">
+              <p className="font-mono text-xs text-[var(--vvx-coral)] mb-3">
+                Open MIT weights and self-hosted deployments
+              </p>
+              <h2 className="font-editorial text-4xl sm:text-5xl text-white leading-[1.05] mb-3">
+                Reproduce the paper or run it live.
               </h2>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              {/* Left Solid Crimson Anchor Card */}
-              <div className="lg:col-span-6 rounded-2xl bg-[var(--vvx-crimson)] p-7 sm:p-9 text-white flex flex-col justify-between min-h-[340px]">
-                <div className="space-y-4">
-                  <div className="w-10 h-10 rounded-xl bg-black/25 flex items-center justify-center">
-                    <Cpu className="w-5 h-5 text-white" />
-                  </div>
-                  <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                    Engineered for Real-Device Microphones
-                  </h3>
-                  <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-lg">
-                    Pairs a pretrained Wav2Vec2 audio transformer with custom 16 kHz glottal jitter, crest factor dynamics, and room-reverb replay checks while letting reviewers toggle straight to our trained 759K AASIST-X paper weights.
-                  </p>
-                </div>
-
-                <div className="h-24 flex items-stretch justify-between gap-2.5 pt-8">
-                  {ANCHOR_WAVE_BARS.map((h, i) => (
-                    <div
-                      key={i}
-                      style={{ transform: `scaleY(${h / 100})` }}
-                      className={`flex-1 rounded-md origin-bottom ${
-                        i < 4 ? 'bg-black/45' : 'bg-[#0E0F13]'
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* Right Stacked Dark Bento Cards */}
-              <div className="lg:col-span-6 flex flex-col gap-5">
-                <div className="flex-1 vvx-bento-card rounded-2xl p-6 sm:p-7 flex flex-col justify-between">
-                  <div className="space-y-2">
-                    <div className="text-xs font-mono text-[var(--vvx-coral)]">
-                      Explainable forensics
-                    </div>
-                    <h3 className="text-xl font-bold text-[var(--vvx-text)]">
-                      8-Window LIME Attribution
-                    </h3>
-                    <p className="text-sm text-[var(--vvx-muted)] leading-relaxed">
-                      Pinpoints exact 400 ms synthetic frames and vocoder phase artifacts across 80 Hz to 8 kHz so fraud analysts can audit every block decision.
-                    </p>
-                  </div>
-                  <div className="mt-5 px-4 py-2.5 rounded-xl bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] flex items-center justify-between font-mono text-xs">
-                    <span className="text-[var(--vvx-text)]">3.2 to 8.0 kHz Vocoder Band</span>
-                    <span className="text-[var(--vvx-coral)] font-semibold">96% Impact</span>
-                  </div>
-                </div>
-
-                <div className="flex-1 vvx-bento-card rounded-2xl p-6 sm:p-7 flex flex-col justify-between">
-                  <div className="space-y-2">
-                    <div className="text-xs font-mono text-[var(--vvx-green)]">
-                      Compliance ready
-                    </div>
-                    <h3 className="text-xl font-bold text-[var(--vvx-text)]">
-                      SHA-256 Signed A4 PDF Proofs
-                    </h3>
-                    <p className="text-sm text-[var(--vvx-muted)] leading-relaxed">
-                      Instant tamper-evident audit certificates across Web Studio, REST API, Native Android, and Chrome Manifest V3.
-                    </p>
-                  </div>
-                  <div className="mt-5 flex flex-wrap items-center gap-2">
-                    <a
-                      href="#live-scanner"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--vvx-raised)] hover:bg-[#191a22] border border-[var(--vvx-border-strong)] font-mono text-xs text-[var(--vvx-text)] transition-colors"
-                    >
-                      <Globe className="w-3.5 h-3.5 text-[var(--vvx-coral)]" />
-                      <span>Web App</span>
-                    </a>
-                    <a
-                      href="/VeriVox-Native-v2.2.apk"
-                      download="VeriVox-Native-v2.2.apk"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--vvx-raised)] hover:bg-[#191a22] border border-[var(--vvx-border-strong)] font-mono text-xs text-[var(--vvx-text)] transition-colors"
-                    >
-                      <Smartphone className="w-3.5 h-3.5 text-[var(--vvx-coral)]" />
-                      <span>Android v2.2</span>
-                    </a>
-                    <Link
-                      href="/extension"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--vvx-raised)] hover:bg-[#191a22] border border-[var(--vvx-border-strong)] font-mono text-xs text-[var(--vvx-text)] transition-colors"
-                    >
-                      <Puzzle className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
-                      <span>Chrome V3</span>
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Open Access & Deployment Modes (#deployments) */}
-        <section id="deployments" className="py-20 bg-[var(--vvx-bg)] scroll-mt-20">
-          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-2xl mx-auto mb-12">
-              <div className="text-xs font-mono text-[var(--vvx-coral)] mb-2">
-                Open research and self-hosted deployments
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--vvx-text)]">
-                Reproduce the paper or run it live
-              </h2>
+              <p className="text-sm sm:text-base text-[var(--vvx-muted)]">
+                Every model checkpoint, training script, browser shield, and Android binary is openly verifiable under MIT.
+              </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
-              {/* v1.0 Research Core */}
-              <div className="vvx-bento-card rounded-2xl p-7 flex flex-col justify-between">
+              <SpotlightCard className="p-7">
                 <div className="space-y-4">
-                  <div className="text-base font-bold text-[var(--vvx-text)]">
-                    v1.0 Research Core
-                  </div>
+                  <div className="text-base font-semibold text-white">v1.0 Research Core</div>
                   <div className="flex items-baseline gap-2">
-                    <span className="font-mono-tabular text-4xl font-bold text-[var(--vvx-text)]">
+                    <span className="font-mono-tabular text-4xl font-semibold text-white">
                       759K
                     </span>
                     <span className="text-xs font-mono text-[var(--vvx-muted)]">params (MIT)</span>
                   </div>
                   <p className="text-sm text-[var(--vvx-muted)] leading-relaxed">
-                    Full PyTorch training and ASVspoof evaluation pipeline with Attentive Statistics Pooling and 5-layer MFM classification.
+                    Full PyTorch training and ASVspoof evaluation scripts with Attentive Statistics Pooling and 5-layer MFM classification.
                   </p>
-                  <ul className="space-y-2 pt-2 text-xs text-[var(--vvx-muted)]">
+                  <ul className="space-y-2.5 pt-2 text-xs text-[var(--vvx-muted)]">
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
-                      <span>0.4974% EER / 0.0164 min t-DCF (ASVspoof 2019 LA)</span>
+                      <span>0.4974% EER / 0.0164 min t-DCF (ASVspoof 19 LA)</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
@@ -422,40 +502,38 @@ export default function HomePage() {
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
-                      <span>Reproducible SWA training scripts in verivox-research/</span>
+                      <span>Reproducible SWA scripts in verivox-research/</span>
                     </li>
                   </ul>
                 </div>
 
                 <Link
                   href="/research"
-                  className="mt-7 w-full inline-flex items-center justify-center py-3 rounded-full bg-[var(--vvx-raised)] hover:bg-[#1a1b24] border border-[var(--vvx-border-strong)] text-xs font-semibold text-[var(--vvx-text)] transition-colors"
+                  className="mt-7 w-full inline-flex items-center justify-center gap-1.5 py-3 rounded-xl bg-[var(--vvx-raised)] hover:bg-[var(--vvx-keycap)] border border-[var(--vvx-border-strong)] text-xs font-semibold text-white vvx-press"
                 >
-                  Read Paper Architecture
+                  <span>Read Paper Architecture</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
                 </Link>
-              </div>
+              </SpotlightCard>
 
-              {/* v2.2 Live Forensic Platform (Highlighted Crimson Card) */}
-              <div className="rounded-2xl p-7 bg-gradient-to-b from-[#231010] to-[var(--vvx-surface)] border border-[var(--vvx-crimson)] flex flex-col justify-between">
+              <SpotlightCard highlighted className="p-7">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-base font-bold text-[var(--vvx-text)]">
-                      v2.2 Live Platform
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--vvx-crimson)] text-white font-mono text-[10px] font-semibold">
+                    <span className="text-base font-semibold text-white">v2.2 Live Platform</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--vvx-crimson-soft)] border border-[var(--vvx-coral)]/50 text-[var(--vvx-coral)] font-mono text-[10px] font-semibold">
                       Live Now
                     </span>
                   </div>
                   <div className="flex items-baseline gap-2">
-                    <span className="font-mono-tabular text-4xl font-bold text-[var(--vvx-text)]">
+                    <span className="font-mono-tabular text-4xl font-semibold text-white">
                       Open
                     </span>
                     <span className="text-xs font-mono text-[var(--vvx-muted)]">web + edge</span>
                   </div>
                   <p className="text-sm text-[var(--vvx-muted)] leading-relaxed">
-                    Real-time browser scanner, Chrome Manifest V3 shield, and native Android APK with live engine switching.
+                    Browser voice scanner, Chrome Manifest V3 shield, and native Android client with live dual-engine switching.
                   </p>
-                  <ul className="space-y-2 pt-2 text-xs text-zinc-300">
+                  <ul className="space-y-2.5 pt-2 text-xs text-zinc-200">
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-coral)]" />
                       <span>Toggle Wav2Vec2 + DSP, AASIST-X 759K, or Ensemble</span>
@@ -471,37 +549,55 @@ export default function HomePage() {
                   </ul>
                 </div>
 
-                <a
-                  href="#live-scanner"
-                  className="mt-7 w-full inline-flex items-center justify-center py-3 rounded-full bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white text-xs font-semibold transition-colors"
-                >
-                  Launch Live Scanner
-                </a>
-              </div>
+                <div className="mt-7 space-y-2.5">
+                  <a
+                    href="#live-scanner"
+                    className="w-full inline-flex items-center justify-center py-3 rounded-xl vvx-keycap text-white text-xs font-semibold"
+                  >
+                    Launch Live Scanner
+                  </a>
+                  <div className="grid grid-cols-2 gap-2">
+                    <a
+                      href="/VeriVox-Native-v2.2.apk"
+                      download="VeriVox-Native-v2.2.apk"
+                      className="inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[var(--vvx-raised)] border border-[var(--vvx-border)] text-[11px] font-mono text-[var(--vvx-muted)] hover:text-white transition-colors"
+                    >
+                      <Smartphone className="w-3 h-3 text-[var(--vvx-coral)]" />
+                      <span>Android APK</span>
+                    </a>
+                    <Link
+                      href="/extension"
+                      className="inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[var(--vvx-raised)] border border-[var(--vvx-border)] text-[11px] font-mono text-[var(--vvx-muted)] hover:text-white transition-colors"
+                    >
+                      <Puzzle className="w-3 h-3 text-[var(--vvx-green)]" />
+                      <span>Chrome V3</span>
+                    </Link>
+                  </div>
+                </div>
+              </SpotlightCard>
 
-              {/* Self-Hosted Docker & REST API */}
-              <div className="vvx-bento-card rounded-2xl p-7 flex flex-col justify-between">
+              <SpotlightCard className="p-7">
                 <div className="space-y-4">
-                  <div className="text-base font-bold text-[var(--vvx-text)]">
+                  <div className="text-base font-semibold text-white">
                     Self-Hosted Docker &amp; API
                   </div>
                   <div className="flex items-baseline gap-2">
-                    <span className="font-mono-tabular text-4xl font-bold text-[var(--vvx-text)]">
+                    <span className="font-mono-tabular text-4xl font-semibold text-white">
                       Docker
                     </span>
                     <span className="text-xs font-mono text-[var(--vvx-muted)]">FastAPI</span>
                   </div>
                   <p className="text-sm text-[var(--vvx-muted)] leading-relaxed">
-                    Deploy the FastAPI + PyTorch container inside your own VPC or GPU server with zero external audio egress.
+                    Run the FastAPI + PyTorch container inside your own VPC or GPU server with zero external audio egress.
                   </p>
-                  <ul className="space-y-2 pt-2 text-xs text-[var(--vvx-muted)]">
+                  <ul className="space-y-2.5 pt-2 text-xs text-[var(--vvx-muted)]">
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
                       <span>POST /predict &amp; /analyze with per-request engine_mode</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
-                      <span>X-API-Key header guard and deterministic LIME reports</span>
+                      <span>X-API-Key guard &amp; deterministic LIME reports</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
@@ -512,11 +608,11 @@ export default function HomePage() {
 
                 <Link
                   href="/enterprise"
-                  className="mt-7 w-full inline-flex items-center justify-center py-3 rounded-full bg-[var(--vvx-raised)] hover:bg-[#1a1b24] border border-[var(--vvx-border-strong)] text-xs font-semibold text-[var(--vvx-text)] transition-colors"
+                  className="mt-7 w-full inline-flex items-center justify-center py-3 rounded-xl bg-[var(--vvx-raised)] hover:bg-[var(--vvx-keycap)] border border-[var(--vvx-border-strong)] text-xs font-semibold text-white vvx-press"
                 >
                   Open API Playground
                 </Link>
-              </div>
+              </SpotlightCard>
             </div>
           </div>
         </section>

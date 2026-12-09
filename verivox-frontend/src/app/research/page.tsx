@@ -106,7 +106,7 @@ export default function ResearchPage() {
                 Journal of Voice manuscript &amp; open benchmark weights
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.06] text-[var(--vvx-text)] mb-6">
+              <h1 className="font-editorial text-5xl sm:text-6xl lg:text-7xl leading-[0.98] text-white mb-6">
                 Explainable Audio Anti-Spoofing at{' '}
                 <span className="text-[var(--vvx-coral)]">0.497% EER</span>
               </h1>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import {
   Mic,
   Square,
@@ -651,58 +652,44 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
         </div>
 
         <div className="grid grid-cols-3 gap-1 bg-[var(--vvx-bg)] p-1 rounded-xl border border-[var(--vvx-border-strong)]">
-          <button
-            type="button"
-            onClick={() => {
-              resetScanner();
-              setActiveTab('microphone');
-            }}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-              activeTab === 'microphone'
-                ? 'bg-[var(--vvx-crimson)] text-white'
-                : 'text-[var(--vvx-muted)] hover:text-[var(--vvx-text)]'
-            }`}
-          >
-            <Mic className="w-3.5 h-3.5" />
-            <span>Live Mic</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              resetScanner();
-              setActiveTab('screen_audio');
-            }}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-              activeTab === 'screen_audio'
-                ? 'bg-[var(--vvx-crimson)] text-white'
-                : 'text-[var(--vvx-muted)] hover:text-[var(--vvx-text)]'
-            }`}
-          >
-            <MonitorSpeaker className="w-3.5 h-3.5" />
-            <span>Tab Audio</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              resetScanner();
-              setActiveTab('file_upload');
-            }}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-              activeTab === 'file_upload'
-                ? 'bg-[var(--vvx-crimson)] text-white'
-                : 'text-[var(--vvx-muted)] hover:text-[var(--vvx-text)]'
-            }`}
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Upload File</span>
-          </button>
+          {(
+            [
+              { id: 'microphone', label: 'Live Mic', icon: Mic },
+              { id: 'screen_audio', label: 'Tab Audio', icon: MonitorSpeaker },
+              { id: 'file_upload', label: 'Upload File', icon: Upload },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  resetScanner();
+                  setActiveTab(tab.id);
+                }}
+                className={`relative flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors vvx-press ${
+                  active ? 'text-white' : 'text-[var(--vvx-muted)] hover:text-white'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="scanner-capture-tab"
+                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-[var(--vvx-keycap)] border border-white/20"
+                  />
+                )}
+                <Icon className="relative z-10 w-3.5 h-3.5" />
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Engine Selector Bar: v2.2 Real-Time vs v1.0 Paper Model vs Dual Ensemble */}
-      <div className="px-5 sm:px-7 py-3 border-b border-[var(--vvx-border)] bg-[var(--vvx-bg)]/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+      <div className="px-5 sm:px-7 py-3 border-b border-[var(--vvx-border)] bg-[var(--vvx-bg)]/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div className="flex items-center gap-2 text-xs text-[var(--vvx-muted)]">
           <Cpu className="w-3.5 h-3.5 text-[var(--vvx-coral)]" />
           <span className="font-mono">Inference Engine:</span>
@@ -724,21 +711,31 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
               label: 'Dual Ensemble',
               hint: 'Combines AASIST-X 759K with Wav2Vec2 + DSP',
             },
-          ].map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              title={opt.hint}
-              onClick={() => setEngineMode(opt.id)}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-mono font-semibold border transition-colors ${
-                engineMode === opt.id
-                  ? 'bg-[var(--vvx-crimson-soft)] border-[var(--vvx-crimson)] text-white'
-                  : 'bg-[var(--vvx-bg)] border-[var(--vvx-border-strong)] text-[var(--vvx-muted)] hover:text-[var(--vvx-text)]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+          ].map((opt) => {
+            const selected = engineMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                title={opt.hint}
+                onClick={() => setEngineMode(opt.id)}
+                className={`relative px-3 py-1.5 rounded-lg text-[11px] font-mono font-semibold border transition-colors vvx-press ${
+                  selected
+                    ? 'border-[var(--vvx-coral)]/70 text-white'
+                    : 'bg-[var(--vvx-bg)] border-[var(--vvx-border-strong)] text-[var(--vvx-muted)] hover:text-white'
+                }`}
+              >
+                {selected && (
+                  <motion.span
+                    layoutId="scanner-engine-pill"
+                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-[var(--vvx-crimson-soft)]"
+                  />
+                )}
+                <span className="relative z-10">{opt.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

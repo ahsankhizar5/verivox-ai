@@ -8,17 +8,16 @@ import {
   X,
   User,
   LogOut,
-  ShieldCheck,
   Smartphone,
   Puzzle,
 } from 'lucide-react';
 
 export const BrandLogo: React.FC<{ darkText?: boolean }> = () => (
   <span className="inline-flex items-center gap-2.5">
-    <span className="w-8 h-8 rounded-lg bg-[var(--vvx-crimson)] flex items-center justify-center shadow-sm">
-      <ShieldCheck className="w-4 h-4 text-white stroke-[2.4]" />
+    <span className="w-7 h-7 rounded-md bg-[var(--vvx-text)] text-black font-bold text-sm flex items-center justify-center">
+      V
     </span>
-    <span className="text-lg font-bold tracking-tight text-[var(--vvx-text)]">
+    <span className="text-base font-semibold tracking-tight text-white">
       VeriVox
     </span>
   </span>
@@ -30,27 +29,26 @@ export const Navbar: React.FC = () => {
 
   const navLinks = [
     { href: '/#live-scanner', label: 'Scanner' },
-    { href: '/#channels', label: 'Architecture' },
+    { href: '/#pipeline', label: 'Pipeline' },
     { href: '/enterprise', label: 'REST API' },
-    { href: '/#deployments', label: 'Deployments' },
     { href: '/research', label: 'Research' },
     { href: '/extension', label: 'Extension' },
   ];
 
   return (
-    <header className="sticky top-0 z-50 bg-[var(--vvx-bg)]/90 backdrop-blur-md border-b border-[var(--vvx-border)]">
+    <header className="sticky top-0 z-50 bg-black/80 backdrop-blur-md border-b border-[var(--vvx-border)]">
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <Link href="/" className="flex items-center">
             <BrandLogo />
           </Link>
 
-          <nav aria-label="Primary" className="hidden lg:flex items-center gap-7">
+          <nav aria-label="Primary" className="hidden lg:flex items-center gap-8">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                className="text-sm text-[var(--vvx-muted)] hover:text-[var(--vvx-text)] transition-colors"
+                className="text-sm text-[var(--vvx-muted)] hover:text-white transition-colors"
               >
                 {link.label}
               </Link>
@@ -61,7 +59,7 @@ export const Navbar: React.FC = () => {
             <a
               href="/VeriVox-Native-v2.2.apk"
               download="VeriVox-Native-v2.2.apk"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--vvx-raised)] hover:bg-[#191a22] border border-[var(--vvx-border-strong)] text-xs font-medium text-[var(--vvx-muted)] hover:text-[var(--vvx-text)] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--vvx-muted)] hover:text-white transition-colors"
             >
               <Smartphone className="w-3.5 h-3.5 text-[var(--vvx-coral)]" />
               <span>Android v2.2</span>
@@ -71,7 +69,7 @@ export const Navbar: React.FC = () => {
               <>
                 <Link
                   href="/dashboard"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-[var(--vvx-text)] hover:bg-[var(--vvx-raised)] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-white hover:bg-[var(--vvx-raised)] transition-colors"
                 >
                   <User className="w-3.5 h-3.5" />
                   <span>{user?.firstName || 'Console'}</span>
@@ -79,7 +77,7 @@ export const Navbar: React.FC = () => {
                 <button
                   type="button"
                   onClick={logout}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[var(--vvx-border-strong)] bg-[var(--vvx-surface)] hover:bg-[var(--vvx-raised)] text-xs font-semibold text-[var(--vvx-text)] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg vvx-keycap text-xs font-medium text-white"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Sign Out</span>
@@ -89,13 +87,13 @@ export const Navbar: React.FC = () => {
               <>
                 <Link
                   href="/login"
-                  className="px-3 py-2 text-sm font-medium text-[var(--vvx-muted)] hover:text-[var(--vvx-text)] transition-colors"
+                  className="px-3 py-2 text-sm font-medium text-[var(--vvx-muted)] hover:text-white transition-colors"
                 >
-                  Log In
+                  Log in
                 </Link>
                 <Link
                   href="/#live-scanner"
-                  className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white text-xs sm:text-sm font-semibold transition-colors"
+                  className="inline-flex items-center justify-center px-4 py-2 rounded-lg vvx-keycap text-white text-xs sm:text-sm font-medium"
                 >
                   Launch Scanner
                 </Link>
@@ -107,7 +105,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-[var(--vvx-muted)] hover:text-[var(--vvx-text)] hover:bg-[var(--vvx-raised)] transition-colors"
+              className="p-2 rounded-lg text-[var(--vvx-muted)] hover:text-white hover:bg-[var(--vvx-raised)] transition-colors"
               aria-label="Toggle navigation"
               aria-expanded={mobileMenuOpen}
             >
@@ -123,7 +121,7 @@ export const Navbar: React.FC = () => {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 rounded-lg text-sm font-medium text-[var(--vvx-muted)] hover:text-[var(--vvx-text)] hover:bg-[var(--vvx-raised)] transition-colors"
+                className="block px-3 py-2 rounded-lg text-sm font-medium text-[var(--vvx-muted)] hover:text-white hover:bg-[var(--vvx-raised)] transition-colors"
               >
                 {link.label}
               </Link>
@@ -132,7 +130,7 @@ export const Navbar: React.FC = () => {
               <a
                 href="/VeriVox-Native-v2.2.apk"
                 download="VeriVox-Native-v2.2.apk"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] text-xs font-medium text-[var(--vvx-text)]"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] text-xs font-medium text-white"
               >
                 <Smartphone className="w-3.5 h-3.5 text-[var(--vvx-coral)]" />
                 <span>Android APK (2.4 MB)</span>
@@ -140,7 +138,7 @@ export const Navbar: React.FC = () => {
               <Link
                 href="/extension"
                 onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] text-xs font-medium text-[var(--vvx-text)]"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--vvx-raised)] border border-[var(--vvx-border-strong)] text-xs font-medium text-white"
               >
                 <Puzzle className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
                 <span>Chrome Shield</span>
@@ -152,7 +150,7 @@ export const Navbar: React.FC = () => {
                   <Link
                     href="/dashboard"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex-1 text-center py-2.5 rounded-full bg-[var(--vvx-crimson)] text-white text-xs font-semibold"
+                    className="flex-1 text-center py-2.5 rounded-lg vvx-keycap text-white text-xs font-semibold"
                   >
                     Open Console
                   </Link>
@@ -162,7 +160,7 @@ export const Navbar: React.FC = () => {
                       setMobileMenuOpen(false);
                       logout();
                     }}
-                    className="flex-1 py-2.5 rounded-full border border-[var(--vvx-border-strong)] text-xs font-semibold text-[var(--vvx-text)]"
+                    className="flex-1 py-2.5 rounded-lg border border-[var(--vvx-border-strong)] text-xs font-semibold text-white"
                   >
                     Sign Out
                   </button>
@@ -172,14 +170,14 @@ export const Navbar: React.FC = () => {
                   <Link
                     href="/login"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex-1 text-center py-2.5 rounded-full border border-[var(--vvx-border-strong)] text-xs font-semibold text-[var(--vvx-text)]"
+                    className="flex-1 text-center py-2.5 rounded-lg border border-[var(--vvx-border-strong)] text-xs font-semibold text-white"
                   >
-                    Log In
+                    Log in
                   </Link>
                   <Link
                     href="/#live-scanner"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex-1 text-center py-2.5 rounded-full bg-[var(--vvx-crimson)] text-white text-xs font-semibold"
+                    className="flex-1 text-center py-2.5 rounded-lg vvx-keycap text-white text-xs font-semibold"
                   >
                     Launch Scanner
                   </Link>

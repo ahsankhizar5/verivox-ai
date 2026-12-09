@@ -1,25 +1,30 @@
+/* Hallmark: Resend Editorial Noir (#000000 obsidian + Instrument Serif + GPU kinetic motion) */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --vvx-bg: #070709;
-    --vvx-surface: #0e0f13;
-    --vvx-raised: #121318;
-    --vvx-border: #1c1d24;
-    --vvx-border-strong: #22232d;
-    --vvx-crimson: #c82814;
-    --vvx-crimson-hover: #dc351e;
-    --vvx-crimson-soft: rgba(200, 40, 20, 0.14);
-    --vvx-coral: #ff6b4a;
-    --vvx-green: #4ade80;
-    --vvx-green-soft: rgba(74, 222, 128, 0.14);
+    --vvx-bg: #000000;
+    --vvx-surface: #0a0b0e;
+    --vvx-raised: #111216;
+    --vvx-keycap: #18191c;
+    --vvx-border: rgba(255, 255, 255, 0.08);
+    --vvx-border-strong: rgba(255, 255, 255, 0.14);
+    --vvx-crimson: #d93829;
+    --vvx-crimson-hover: #ea4535;
+    --vvx-crimson-soft: rgba(255, 100, 101, 0.12);
+    --vvx-coral: #ff6465;
+    --vvx-green: #22ff99;
+    --vvx-green-soft: rgba(34, 255, 153, 0.1);
+    --vvx-ice: #d9edfe;
     --vvx-amber: #fbbf24;
-    --vvx-text: #f4f4f6;
-    --vvx-muted: #a1a1aa;
-    --vvx-subtle: #71717a;
+    --vvx-text: #f0f0f0;
+    --vvx-muted: #a1a4a5;
+    --vvx-subtle: #787b80;
+    --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
     --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+    --font-serif-display: var(--font-serif), Georgia, 'Times New Roman', serif;
     --font-mono: var(--font-geist-mono), 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     --font-inter: var(--font-sans);
   }
@@ -48,8 +53,6 @@
   h4,
   h5,
   h6 {
-    font-weight: 700;
-    letter-spacing: -0.025em;
     color: var(--vvx-text);
     overflow-wrap: break-word;
     min-width: 0;
@@ -78,6 +81,12 @@
     text-wrap: balance;
   }
 
+  .font-editorial {
+    font-family: var(--font-serif-display);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -89,12 +98,38 @@
 
   .vvx-crimson-horizon {
     background-image:
-      radial-gradient(64% 46% at 50% 0%, rgba(200, 40, 20, 0.24) 0%, rgba(200, 40, 20, 0.06) 52%, rgba(7, 7, 9, 0) 100%);
+      radial-gradient(56% 42% at 78% 14%, rgba(255, 100, 101, 0.16) 0%, rgba(217, 56, 41, 0.05) 45%, rgba(0, 0, 0, 0) 76%),
+      radial-gradient(45% 35% at 16% 85%, rgba(217, 237, 254, 0.05) 0%, rgba(0, 0, 0, 0) 70%);
   }
 
   .vvx-bento-card {
     background-color: var(--vvx-surface);
     border: 1px solid var(--vvx-border-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .vvx-keycap {
+    background-color: var(--vvx-keycap);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 24px rgba(0, 0, 0, 0.55);
+    transition: transform 150ms var(--ease-out-quint), background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .vvx-keycap:hover {
+    background-color: #202227;
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .vvx-keycap:active {
+    transform: scale(0.98);
+  }
+
+  .vvx-press {
+    transition: transform 140ms var(--ease-out-quint), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  .vvx-press:active {
+    transform: scale(0.98);
   }
 
   .font-mono-tabular {
