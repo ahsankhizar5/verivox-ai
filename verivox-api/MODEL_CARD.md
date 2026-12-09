@@ -13,18 +13,30 @@ datasets:
  - asvspoof2019
 ---
 
-# VeriVox AASIST-X (0.497% EER Voice Anti-Spoofing Countermeasure)
+# VeriVox AASIST-X (759K-Parameter Voice Anti-Spoofing Model, 0.497% EER)
 
-`verivox-aasist-x` ships the trained PyTorch weights (`best.pth`), model architecture (`AASIST.py`), and hyperparameter config (`AASIST.conf`) we built during the research phase of [VeriVox](https://verivox.studio). We've open-sourced the exact checkpoint so you can verify our numbers directly.
+`verivox-aasist-x` ships the exact trained PyTorch weights (`best.pth`, `3.13 MB`), modified model architecture (`AASIST.py`, `759,114` trainable parameters), and hyperparameter config (`AASIST.conf`) we built during the `v1.0` research phase of [VeriVox](https://verivox.studio). We've open-sourced the full checkpoint and training scripts so you can check every number yourself.
 
-We trained this checkpoint for 100 epochs (batch size 24) on raw 16 kHz waveforms (`64,600` samples, roughly `4.04` seconds per window) from the ASVspoof 2019 Logical Access (`LA`) training partition. A mel-spectrogram extractor doesn't sit in front of our network. Instead, we let a SincNet front-end learn band-pass filters directly from raw audio before passing features into spectro-temporal heterogeneous graph attention layers.
+Starting from NAVER's `clovaai/aasist` baseline (`297K` parameters, `0.83%` EER), our UET Taxila research team didn't stop at tuning hyperparameters. We made three architectural changes:
 
-## Verified ASVspoof 2019 LA Evaluation Results
+1. **Max-Feature-Map (MFM) Residual Blocks:** We added competitive pairwise channel suppression (`2C -> C`) across all six 2D convolutional residual blocks.
+2. **Attentive Statistics Pooling (ASP):** We replaced fixed max/mean pooling with weighted frame-level mean and standard deviation pooling in both our spectral (`asp_S`) and temporal (`asp_T`) branches before graph attention.
+3. **5-Layer Deep MFM Classification Head:** We expanded the shallow baseline head into five stacked linear layers with MFM activations and `0.3` dropout.
 
-Here's what we measured on the official ASVspoof 2019 LA evaluation protocol (`A07` through `A19`):
+We trained this checkpoint from scratch for `100` epochs (batch size `24`, Adam `lr=1e-4` with cosine annealing to `5e-6`, CCE loss, Stochastic Weight Averaging) on raw 16 kHz waveforms (`64,600` samples, roughly `4.04` seconds per window) from the ASVspoof 2019 Logical Access (`LA`) training partition. You won't find a mel-spectrogram extractor sitting in front of our network; our SincNet front-end learns band-pass filters directly from raw audio.
 
-- **Overall Equal Error Rate (EER):** `0.4974%`
-- **Minimum Tandem DCF (min t-DCF):** `0.016415`
+## Verified Benchmark Results
+
+### 1. Baseline Comparison & Cross-Domain Generalization
+
+| Evaluation Protocol | Model | Parameters | EER (%) | min t-DCF |
+|:--- |:--- | ---: | ---: | ---: |
+| ASVspoof 2019 LA Eval (`A07` to `A19`) | Vanilla `clovaai/aasist` | `297K` | `0.830%` | `0.0275` |
+| **ASVspoof 2019 LA Eval (`A07` to `A19`)** | **VeriVox `AASIST-X` (Ours)** | **`759K`** | **`0.497%`** | **`0.0164`** |
+| ASVspoof 2021 LA Eval (Zero-Shot Codec) | VeriVox `AASIST-X` | `759K` | `15.350%` | `0.3570` |
+| ASVspoof 2019 PA Eval (Zero-Shot Replay) | VeriVox `AASIST-X` | `759K` | `15.942%` | `0.3850` |
+
+### 2. Per-Attack ASVspoof 2019 LA Breakdown (`A07` to `A19`)
 
 | Attack ID | Synthesis / Conversion System | EER (%) |
 |:--- |:--- | ---: |
@@ -43,20 +55,20 @@ Here's what we measured on the official ASVspoof 2019 LA evaluation protocol (`A
 | `A19` | Spectral-filtering VC | `0.424%` |
 | **Overall** | **All 13 unseen LA attacks** | **`0.497%`** |
 
-You'll find the raw evaluation output in `ASVspoof2019_LA_t-DCF_EER.txt` so you don't have to take our summary table on faith.
+You'll find the raw evaluation log in `ASVspoof2019_LA_t-DCF_EER.txt`, and our full PyTorch training and evaluation scripts sit in [`verivox-research/`](https://github.com/ahsankhizar5/verivox-ai/tree/main/verivox-research) so you don't have to take our summary tables on faith.
 
-## Studio Benchmark vs Live Edge Microphones
+## Studio Research (`v1.0`) vs Live Real-Device Platform (`v2.2`)
 
-When we took VeriVox out of the lab and tested it on live microphones at the Punjab HEC Honhaar PINTECH Expo, pure AASIST inference hit two practical limits. First, graph-attention pooling over multiple windows adds noticeable CPU latency when you don't have a dedicated GPU. Second, models we trained strictly on clean studio corpora can over-react to room reverb, Opus voice-note compression, and phone microphone AGC.
+Raw-waveform graph networks trained strictly on clean ASVspoof 2019 studio audio hit practical limits once you leave the lab: higher CPU latency under multi-window inference and weaker accuracy on compressed telephony channels (`15.35%` on 2021 LA) and room replay (`15.94%` on 2019 PA).
 
-That's why we run a split architecture in production:
+That's why our live VeriVox platform lets you switch between both engines at runtime:
 
-1. **Live Production Edge (`PRIMARY_ENGINE_MODE=wav2vec2`):** We fuse self-supervised Wav2Vec2 representations with 16 kHz glottal F0 micro-jitter, dynamic crest factor, and 8-window LIME temporal perturbation so you get sub-second browser and mobile verdicts.
-2. **Research & Offline Forensics (`verivox-aasist-x`):** You can load these AASIST-X weights whenever you're reproducing ASVspoof 2019 LA benchmarks, auditing uncompressed WAV recordings offline, or running our two-model ensemble (`PRIMARY_ENGINE_MODE=ensemble`).
+1. **v1.0 Paper Benchmark Mode (`engine_mode=aasist`):** You can run this exact `759K` `AASIST-X` checkpoint directly when you're auditing studio WAV recordings or reproducing our paper.
+2. **v2.2 Real-Time Edge Mode (`engine_mode=wav2vec2`):** We integrate the pretrained `MelodyMachine/Deepfake-audio-detection-V2` Wav2Vec2 checkpoint (we didn't train Wav2Vec2 ourselves) with custom 16 kHz glottal DSP and sparse 8-window LIME so you get fast live-microphone scoring.
 
 ## Quickstart (PyTorch)
 
-Place `AASIST.py`, `AASIST.conf`, and `best.pth` in the same folder, then score any `16,000 Hz` mono clip. If your input isn't 16 kHz yet, resample it first so the SincNet filter cutoffs won't drift.
+Place `AASIST.py`, `AASIST.conf`, and `best.pth` in the same folder, then score any `16,000 Hz` mono clip. If your audio isn't 16 kHz yet, resample it first so our SincNet filter cutoffs won't drift.
 
 ```python
 import json
@@ -94,12 +106,13 @@ print({"verdict": verdict, "cm_score": round(cm_score, 4)})
 
 ## Included Files
 
-- `best.pth` (`1.19 MB`): Trained PyTorch `state_dict` checkpoint (`100` epochs, ASVspoof 2019 LA).
-- `AASIST.conf`: Model architecture configuration (`SincNet` + heterogeneous graph attention, `64,600` samples).
-- `AASIST.py`: Standalone PyTorch module definition.
+- `best.pth` (`3.13 MB`): Trained PyTorch `state_dict` checkpoint (`759,114` params, `100` epochs, ASVspoof 2019 LA).
+- `AASIST.conf`: Model architecture configuration (`SincNet` + ASP + MFM heterogeneous graph attention, `64,600` samples).
+- `AASIST.py`: Standalone PyTorch module definition (`759,114` trainable parameters).
 - `ASVspoof2019_LA_t-DCF_EER.txt`: Official countermeasure EER and tandem `min-tDCF` evaluation output.
 
-## Authors & Links
+## Research Team & Links
 
-- **Engineering & Research:** Ahsan Khizar ([GitHub](https://github.com/ahsankhizar5/verivox-ai))
+- **v1.0 Research Team (UET Taxila):** Muhammad Sohaib, Ayeza Irfan, Ahsan Khizar, Basat Maqsood, supervised by Dr. Ali Javed, in collaboration with Muteb Aljasem (Bowling Green State University).
+- **Monorepo & Training Suite:** [github.com/ahsankhizar5/verivox-ai](https://github.com/ahsankhizar5/verivox-ai)
 - **Live Platform:** [verivox.studio](https://verivox.studio)

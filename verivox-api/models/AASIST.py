@@ -700,11 +700,7 @@ class Model(nn.Module):
         e_T = self.proj_T_asp(e_T_asp)     # Project back to channel dim
         e_T = e_T.view(B, n_time, C)       # Reshape to (Batch, Nodes, Feat)
 
-        # [MISSING PART ADDED BELOW]
         # Apply GAT and Graph Pooling for Temporal branch
-        gat_T = self.GAT_layer_T(e_T)
-        out_T = self.pool_T(gat_T)
-
         gat_T = self.GAT_layer_T(e_T)
         out_T = self.pool_T(gat_T)
 

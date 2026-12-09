@@ -114,4 +114,42 @@ describe('whole-branch review regressions', () => {
     );
     void rawText;
   });
+
+  it('removes fictional SaaS billing and wires verivox-research plus live engineMode selector', () => {
+    const homePage = fs.readFileSync(
+      path.join(REPO_ROOT, 'verivox-frontend', 'src', 'app', 'page.tsx'),
+      'utf8'
+    );
+    const footer = fs.readFileSync(
+      path.join(REPO_ROOT, 'verivox-frontend', 'src', 'components', 'layout', 'Footer.tsx'),
+      'utf8'
+    );
+    const pricingPage = fs.readFileSync(
+      path.join(REPO_ROOT, 'verivox-frontend', 'src', 'app', 'pricing', 'page.tsx'),
+      'utf8'
+    );
+    const scanner = fs.readFileSync(
+      path.join(REPO_ROOT, 'verivox-frontend', 'src', 'components', 'ScannerStudio.tsx'),
+      'utf8'
+    );
+    const liveScanRoute = fs.readFileSync(
+      path.join(REPO_ROOT, 'verivox-frontend', 'src', 'app', 'api', 'live-scan', 'route.ts'),
+      'utf8'
+    );
+
+    for (const [name, src] of [
+      ['page.tsx', homePage],
+      ['Footer.tsx', footer],
+      ['pricing/page.tsx', pricingPage],
+      ['ScannerStudio.tsx', scanner],
+    ] as const) {
+      assert.ok(!src.includes('VeriVox Inc.'), `Found fictional VeriVox Inc. in ${name}`);
+      assert.ok(!src.includes('$49'), `Found fictional $49 billing in ${name}`);
+    }
+
+    assert.ok(scanner.includes("formData.append('engineMode', engineMode)"));
+    assert.ok(liveScanRoute.includes("hfForm.append('engine_mode', engineMode)"));
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, 'verivox-research', 'main.py')));
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, 'verivox-research', 'models', 'AASIST.py')));
+  });
 });

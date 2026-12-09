@@ -181,6 +181,13 @@ export async function POST(req: NextRequest) {
       captureModeRaw === 'microphone' || captureModeRaw === 'screen_audio'
         ? captureModeRaw
         : 'file_upload';
+    const engineModeRaw = ((incomingForm.get('engineMode') as string) || 'wav2vec2')
+      .trim()
+      .toLowerCase();
+    const engineMode: 'wav2vec2' | 'aasist' | 'ensemble' =
+      engineModeRaw === 'aasist' || engineModeRaw === 'ensemble'
+        ? engineModeRaw
+        : 'wav2vec2';
 
     const validation = validateAudioUpload(file, FILE_CONSTRAINTS.MAX_SIZE_BYTES);
     if (!validation.valid || !file) {
@@ -232,6 +239,7 @@ export async function POST(req: NextRequest) {
       const { safeName, mimeType } = resolveForwardAudioMeta(file.name, file.type);
       const audioBlob = new Blob([new Uint8Array(buffer)], { type: mimeType });
       hfForm.append('file', audioBlob, safeName);
+      hfForm.append('engine_mode', engineMode);
 
       const { predictUrl, apiKey } = getAssistXConfig();
       const headers: Record<string, string> = {};
@@ -304,7 +312,10 @@ export async function POST(req: NextRequest) {
       metrics.pitchJitterEstimate >= 0.01 &&
       metrics.energyVariance >= 0.16;
 
-    if (!hasReliableBiometrics && upstreamSucceeded) {
+    if (engineMode === 'aasist' && upstreamSucceeded) {
+      // Research Paper Mode (v1.0): expose raw calibrated 759K AASIST-X score directly
+      finalSpoofProb = rawAasistSpoof;
+    } else if (!hasReliableBiometrics && upstreamSucceeded) {
       finalSpoofProb = rawAasistSpoof;
     } else if (captureMode === 'microphone') {
       if (isNaturalHumanBiometrics) {
@@ -383,11 +394,23 @@ export async function POST(req: NextRequest) {
         status: metrics.energyVariance >= 0.18 ? 'good' : 'warn',
       },
       {
-        label: 'Wav2Vec2-XLSR Spectral Score',
+        label:
+          engineMode === 'aasist'
+            ? 'AASIST-X (759K Paper Model) Score'
+            : engineMode === 'ensemble'
+            ? 'Dual Ensemble (Wav2Vec2 + AASIST-X)'
+            : 'Wav2Vec2 (Pretrained) + DSP Score',
         value: `${(finalSpoofProb * 100).toFixed(1)}% synthetic probability`,
         status: isSpoof ? 'danger' : 'good',
       },
     ];
+
+    const engineLabel =
+      engineMode === 'aasist'
+        ? 'v1.0 Paper Model: AASIST-X (759K)'
+        : engineMode === 'ensemble'
+        ? 'Dual Ensemble (Wav2Vec2 + AASIST-X)'
+        : 'v2.2 Real-Time: Pretrained Wav2Vec2 + 16 kHz DSP';
 
     const summary = isSpoof
       ? `Flagged as ${audioCategory} with ${(confidence * 100).toFixed(1)}% confidence.`
@@ -423,6 +446,8 @@ export async function POST(req: NextRequest) {
         audioCategory,
         categoryBadge,
         captureMode,
+        engineMode,
+        engineLabel,
         upstreamStatus: upstreamSucceeded ? 'cloud_ensemble' : 'biometric_fallback',
         summary,
         explanation,

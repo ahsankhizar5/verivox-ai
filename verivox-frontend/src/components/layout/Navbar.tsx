@@ -29,10 +29,10 @@ export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
-    { href: '/#live-scanner', label: 'Product' },
-    { href: '/#channels', label: 'Solutions' },
-    { href: '/enterprise', label: 'Developers' },
-    { href: '/pricing', label: 'Pricing' },
+    { href: '/#live-scanner', label: 'Scanner' },
+    { href: '/#channels', label: 'Architecture' },
+    { href: '/enterprise', label: 'REST API' },
+    { href: '/#deployments', label: 'Deployments' },
     { href: '/research', label: 'Research' },
     { href: '/extension', label: 'Extension' },
   ];
@@ -94,10 +94,10 @@ export const Navbar: React.FC = () => {
                   Log In
                 </Link>
                 <Link
-                  href="/signup"
+                  href="/#live-scanner"
                   className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white text-xs sm:text-sm font-semibold transition-colors"
                 >
-                  Start Free Trial
+                  Launch Scanner
                 </Link>
               </>
             )}
@@ -177,11 +177,11 @@ export const Navbar: React.FC = () => {
                     Log In
                   </Link>
                   <Link
-                    href="/signup"
+                    href="/#live-scanner"
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex-1 text-center py-2.5 rounded-full bg-[var(--vvx-crimson)] text-white text-xs font-semibold"
                   >
-                    Start Free Trial
+                    Launch Scanner
                   </Link>
                 </>
               )}

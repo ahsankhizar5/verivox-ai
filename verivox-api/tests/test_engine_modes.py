@@ -156,6 +156,63 @@ class VeriVoxEngineModeTests(unittest.TestCase):
         self.assertEqual(payload["wav2vec2_loaded"], True)
         self.assertEqual(payload["aasist_loaded"], True)
 
+    def test_predict_supports_per_request_engine_mode_override_for_aasist_and_ensemble(self):
+        with patch.dict(
+            os.environ,
+            {"PRIMARY_ENGINE_MODE": "wav2vec2", "ENABLE_ENSEMBLE_MODEL": "false"},
+            clear=False,
+        ):
+            analyzer = lime_inference.VeriVoxLimeAnalyzer(
+                self.config_path, device="cpu", groq_api_key=None
+            )
+            analyzer.w2v_model = DummyWav2VecModel()
+            analyzer.w2v_extractor = DummyWav2VecExtractor()
+
+        verivox_api.app.state.analyzer = analyzer
+        verivox_api.app.state.api_secret_key = "test-secret"
+        client = TestClient(verivox_api.app, raise_server_exceptions=True)
+
+        with open(self.wav_path, "rb") as fh:
+            res_aasist = client.post(
+                "/predict",
+                headers={"X-API-Key": "test-secret"},
+                files={"file": ("sample.wav", fh.read(), "audio/wav")},
+                data={"engine_mode": "aasist"},
+            )
+        self.assertEqual(res_aasist.status_code, 200)
+        aasist_body = res_aasist.json()
+        self.assertEqual(aasist_body["engine_used"], "aasist_primary")
+        self.assertEqual(aasist_body["debug"]["audio"]["requested_engine"], "aasist")
+
+        with open(self.wav_path, "rb") as fh:
+            res_ensemble = client.post(
+                "/predict",
+                headers={"X-API-Key": "test-secret"},
+                files={"file": ("sample.wav", fh.read(), "audio/wav")},
+                data={"engine_mode": "ensemble"},
+            )
+        self.assertEqual(res_ensemble.status_code, 200)
+        ensemble_body = res_ensemble.json()
+        self.assertEqual(ensemble_body["engine_used"], "ensemble_w2v2_aasist")
+        self.assertEqual(ensemble_body["debug"]["audio"]["requested_engine"], "ensemble")
+
+    def test_research_759k_model_matches_committed_best_checkpoint(self):
+        import importlib.util
+        import json
+
+        research_model_path = API_ROOT.parent / "verivox-research" / "models" / "AASIST.py"
+        spec = importlib.util.spec_from_file_location("verivox_research_aasist", str(research_model_path))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with open(self.config_path, "r", encoding="utf-8") as f:
+            cfg = json.load(f)["model_config"]
+        model = mod.Model(cfg)
+        param_count = sum(p.numel() for p in model.parameters())
+        self.assertEqual(param_count, 759114)
+        state = torch.load(API_ROOT / "config" / "best.pth", map_location="cpu")
+        model.load_state_dict(state, strict=True)
+
 
 if __name__ == "__main__":
     unittest.main()

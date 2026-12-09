@@ -108,27 +108,27 @@ export default function HomePage() {
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-12">
               <div className="md:col-span-3 vvx-bento-card rounded-2xl p-6 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs text-[var(--vvx-muted)] mb-4">
-                  <span>Benchmark Error Rate</span>
+                  <span>v1.0 AASIST-X (759K)</span>
                   <ShieldCheck className="w-4 h-4 text-[var(--vvx-coral)]" />
                 </div>
                 <div className="font-mono-tabular text-3xl sm:text-4xl font-bold text-[var(--vvx-text)] mb-2">
                   0.497%
                 </div>
                 <div className="font-mono text-xs text-[var(--vvx-green)]">
-                  0.0164 min t-DCF on ASVspoof LA
+                  40.1% lower EER vs vanilla AASIST
                 </div>
               </div>
 
               <div className="md:col-span-3 vvx-bento-card rounded-2xl p-6 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs text-[var(--vvx-muted)] mb-4">
-                  <span>Edge Stream Verdict</span>
+                  <span>v2.2 Real-Time Edge</span>
                   <Activity className="w-4 h-4 text-[var(--vvx-coral)]" />
                 </div>
                 <div className="font-mono-tabular text-3xl sm:text-4xl font-bold text-[var(--vvx-text)] mb-2">
                   &lt; 800 ms
                 </div>
                 <div className="font-mono text-xs text-[var(--vvx-coral)]">
-                  Wav2Vec2 + 16 kHz Glottal DSP
+                  Pretrained Wav2Vec2 + 16 kHz DSP
                 </div>
               </div>
 
@@ -304,7 +304,7 @@ export default function HomePage() {
                     Engineered for Real-Device Microphones
                   </h3>
                   <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-lg">
-                    Combines Wav2Vec2-XLSR acoustic representations with 16 kHz glottal jitter, crest factor dynamics, and room-reverb replay filtering so real mobile callers are never misflagged.
+                    Pairs a pretrained Wav2Vec2 audio transformer with custom 16 kHz glottal jitter, crest factor dynamics, and room-reverb replay checks while letting reviewers toggle straight to our trained 759K AASIST-X paper weights.
                   </p>
                 </div>
 
@@ -383,137 +383,138 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Simple, Transparent Startup Pricing Section */}
-        <section className="py-20 bg-[var(--vvx-bg)]">
+        {/* Open Access & Deployment Modes (#deployments) */}
+        <section id="deployments" className="py-20 bg-[var(--vvx-bg)] scroll-mt-20">
           <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto mb-12">
               <div className="text-xs font-mono text-[var(--vvx-coral)] mb-2">
-                Simple, transparent pricing
+                Open research and self-hosted deployments
               </div>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--vvx-text)]">
-                Start verifying voices in minutes
+                Reproduce the paper or run it live
               </h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
-              {/* Developer Sandbox */}
+              {/* v1.0 Research Core */}
               <div className="vvx-bento-card rounded-2xl p-7 flex flex-col justify-between">
                 <div className="space-y-4">
                   <div className="text-base font-bold text-[var(--vvx-text)]">
-                    Developer Sandbox
+                    v1.0 Research Core
                   </div>
-                  <div className="flex items-baseline gap-1">
+                  <div className="flex items-baseline gap-2">
                     <span className="font-mono-tabular text-4xl font-bold text-[var(--vvx-text)]">
-                      $0
+                      759K
                     </span>
-                    <span className="text-xs font-mono text-[var(--vvx-muted)]">/mo</span>
+                    <span className="text-xs font-mono text-[var(--vvx-muted)]">params (MIT)</span>
                   </div>
                   <p className="text-sm text-[var(--vvx-muted)] leading-relaxed">
-                    Live browser scanner, Chrome Shield, and 250 REST API verifications per month.
+                    Full PyTorch training and ASVspoof evaluation pipeline with Attentive Statistics Pooling and 5-layer MFM classification.
                   </p>
                   <ul className="space-y-2 pt-2 text-xs text-[var(--vvx-muted)]">
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
-                      <span>16 kHz live microphone &amp; file scanner</span>
+                      <span>0.4974% EER / 0.0164 min t-DCF (ASVspoof 2019 LA)</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
-                      <span>8-window LIME visual attribution</span>
+                      <span>3.13 MB best.pth on Hugging Face &amp; Kaggle</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
-                      <span>SHA-256 signed A4 PDF certificates</span>
+                      <span>Reproducible SWA training scripts in verivox-research/</span>
                     </li>
                   </ul>
                 </div>
 
                 <Link
-                  href="/signup"
+                  href="/research"
                   className="mt-7 w-full inline-flex items-center justify-center py-3 rounded-full bg-[var(--vvx-raised)] hover:bg-[#1a1b24] border border-[var(--vvx-border-strong)] text-xs font-semibold text-[var(--vvx-text)] transition-colors"
                 >
-                  Start Free
+                  Read Paper Architecture
                 </Link>
               </div>
 
-              {/* Growth Team (Highlighted Crimson Card) */}
+              {/* v2.2 Live Forensic Platform (Highlighted Crimson Card) */}
               <div className="rounded-2xl p-7 bg-gradient-to-b from-[#231010] to-[var(--vvx-surface)] border border-[var(--vvx-crimson)] flex flex-col justify-between">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-base font-bold text-[var(--vvx-text)]">
-                      Growth Team
+                      v2.2 Live Platform
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-[var(--vvx-crimson)] text-white font-mono text-[10px] font-semibold">
-                      Most Popular
+                      Live Now
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-1">
+                  <div className="flex items-baseline gap-2">
                     <span className="font-mono-tabular text-4xl font-bold text-[var(--vvx-text)]">
-                      $49
+                      Open
                     </span>
-                    <span className="text-xs font-mono text-[var(--vvx-muted)]">/mo</span>
+                    <span className="text-xs font-mono text-[var(--vvx-muted)]">web + edge</span>
                   </div>
                   <p className="text-sm text-[var(--vvx-muted)] leading-relaxed">
-                    25,000 audio scans, 8-window LIME JSON payloads, Android SDK, and signed SHA-256 PDFs.
+                    Real-time browser scanner, Chrome Manifest V3 shield, and native Android APK with live engine switching.
                   </p>
                   <ul className="space-y-2 pt-2 text-xs text-zinc-300">
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-coral)]" />
-                      <span>25,000 REST /api/v1/verify calls/month</span>
+                      <span>Toggle Wav2Vec2 + DSP, AASIST-X 759K, or Ensemble</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-coral)]" />
-                      <span>Low-latency Wav2Vec2 + DSP fusion</span>
+                      <span>8-window LIME attribution &amp; SHA-256 PDF export</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-coral)]" />
-                      <span>Batch exports &amp; webhook alerts</span>
+                      <span>Signed Android v2.2 APK &amp; Chrome V3 toolbar shield</span>
                     </li>
                   </ul>
                 </div>
 
-                <Link
-                  href="/signup"
+                <a
+                  href="#live-scanner"
                   className="mt-7 w-full inline-flex items-center justify-center py-3 rounded-full bg-[var(--vvx-crimson)] hover:bg-[var(--vvx-crimson-hover)] text-white text-xs font-semibold transition-colors"
                 >
-                  Start 14-Day Trial
-                </Link>
+                  Launch Live Scanner
+                </a>
               </div>
 
-              {/* Enterprise Security */}
+              {/* Self-Hosted Docker & REST API */}
               <div className="vvx-bento-card rounded-2xl p-7 flex flex-col justify-between">
                 <div className="space-y-4">
                   <div className="text-base font-bold text-[var(--vvx-text)]">
-                    Enterprise Security
+                    Self-Hosted Docker &amp; API
                   </div>
-                  <div className="flex items-baseline gap-1">
+                  <div className="flex items-baseline gap-2">
                     <span className="font-mono-tabular text-4xl font-bold text-[var(--vvx-text)]">
-                      Custom
+                      Docker
                     </span>
+                    <span className="text-xs font-mono text-[var(--vvx-muted)]">FastAPI</span>
                   </div>
                   <p className="text-sm text-[var(--vvx-muted)] leading-relaxed">
-                    Dedicated VPC Docker container, custom SIP stream webhooks, and audit compliance support.
+                    Deploy the FastAPI + PyTorch container inside your own VPC or GPU server with zero external audio egress.
                   </p>
                   <ul className="space-y-2 pt-2 text-xs text-[var(--vvx-muted)]">
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
-                      <span>Private Docker deployment (CPU or GPU)</span>
+                      <span>POST /predict &amp; /analyze with per-request engine_mode</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
-                      <span>Custom threshold calibration &amp; SLA</span>
+                      <span>X-API-Key header guard and deterministic LIME reports</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-3.5 h-3.5 text-[var(--vvx-green)]" />
-                      <span>Dedicated S3 evidence retention</span>
+                      <span>Interactive REST /api/v1/verify playground included</span>
                     </li>
                   </ul>
                 </div>
 
                 <Link
-                  href="/contact"
+                  href="/enterprise"
                   className="mt-7 w-full inline-flex items-center justify-center py-3 rounded-full bg-[var(--vvx-raised)] hover:bg-[#1a1b24] border border-[var(--vvx-border-strong)] text-xs font-semibold text-[var(--vvx-text)] transition-colors"
                 >
-                  Contact Sales
+                  Open API Playground
                 </Link>
               </div>
             </div>

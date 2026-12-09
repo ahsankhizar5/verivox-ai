@@ -284,7 +284,16 @@ class VeriVoxLimeAnalyzer:
             "warning": warning,
         }
 
-    def select_prediction_window(self, file_path):
+    def _resolve_engine_mode(self, engine_mode=None):
+        if engine_mode is None or not str(engine_mode).strip():
+            return self.primary_engine_mode
+        normalized = str(engine_mode).strip().lower()
+        if normalized not in ("wav2vec2", "ensemble", "aasist"):
+            raise ValueError("engine_mode must be one of: wav2vec2, ensemble, aasist.")
+        return normalized
+
+    def select_prediction_window(self, file_path, engine_mode=None):
+        active_engine = self._resolve_engine_mode(engine_mode)
         y_speech, sr, audio_debug = self._load_speech_audio(file_path)
         windows, starts, window_debug = self._build_windows(y_speech, sr)
 
@@ -296,7 +305,7 @@ class VeriVoxLimeAnalyzer:
         used_wav2vec2_primary = False
 
         if (
-            self.primary_engine_mode == "wav2vec2"
+            active_engine == "wav2vec2"
             and self.w2v_model is not None
             and self.w2v_extractor is not None
         ):
@@ -322,7 +331,7 @@ class VeriVoxLimeAnalyzer:
             score_interpretation = "calibrated_from_raw_cm_class1_logit"
 
             if (
-                self.primary_engine_mode == "ensemble"
+                active_engine == "ensemble"
                 and self.w2v_model is not None
                 and self.w2v_extractor is not None
             ):
@@ -334,7 +343,7 @@ class VeriVoxLimeAnalyzer:
                 except Exception as exc:
                     logger.warning("Wav2Vec2 ensemble inference failed on window: %s", exc)
                     selection_mode = "aasist_fallback"
-            elif self.primary_engine_mode == "wav2vec2":
+            elif active_engine == "wav2vec2":
                 selection_mode = "aasist_fallback"
             else:
                 selection_mode = "aasist_primary"
@@ -363,6 +372,7 @@ class VeriVoxLimeAnalyzer:
             **window_debug,
             **confidence_debug,
             "primary_engine": self.primary_engine_mode,
+            "requested_engine": active_engine,
             "selection_mode": selection_mode,
             "selected_window_index": selected_idx,
             "selected_start_sample": selected_start,
@@ -409,8 +419,10 @@ class VeriVoxLimeAnalyzer:
         logger.info("Selected prediction window: %s", prediction_debug)
         return selected_audio, self.target_length / sr, prediction_debug
 
-    def predict(self, audio_path):
-        selected_audio, actual_seconds, audio_debug = self.select_prediction_window(audio_path)
+    def predict(self, audio_path, engine_mode=None):
+        selected_audio, actual_seconds, audio_debug = self.select_prediction_window(
+            audio_path, engine_mode=engine_mode
+        )
         spoof_prob = float(audio_debug["prob_spoof_class_0"])
         bonafide_prob = float(audio_debug["prob_bonafide_class_1"])
 
@@ -427,11 +439,12 @@ class VeriVoxLimeAnalyzer:
             "audio_debug": audio_debug,
         }
 
-    def batch_predict(self, fake_images):
+    def batch_predict(self, fake_images, engine_mode=None):
+        active_engine = self._resolve_engine_mode(engine_mode)
         batch_audio = fake_images[:, 0, :, 0]
 
         if (
-            self.primary_engine_mode == "wav2vec2"
+            active_engine == "wav2vec2"
             and self.w2v_model is not None
             and self.w2v_extractor is not None
         ):
@@ -506,8 +519,11 @@ class VeriVoxLimeAnalyzer:
             logger.warning("Groq explanation fallback used: %s", exc)
             return deterministic_report
 
-    def analyze(self, audio_path):
-        raw_audio, actual_seconds, audio_debug = self.select_prediction_window(audio_path)
+    def analyze(self, audio_path, engine_mode=None):
+        active_engine = self._resolve_engine_mode(engine_mode)
+        raw_audio, actual_seconds, audio_debug = self.select_prediction_window(
+            audio_path, engine_mode=active_engine
+        )
 
         spoof_prob = float(audio_debug["prob_spoof_class_0"])
         bonafide_prob = float(audio_debug["prob_bonafide_class_1"])
@@ -530,7 +546,7 @@ class VeriVoxLimeAnalyzer:
         explainer = lime_image.LimeImageExplainer()
         explanation = explainer.explain_instance(
             fake_image,
-            self.batch_predict,
+            lambda imgs: self.batch_predict(imgs, engine_mode=active_engine),
             labels=(0,),
             top_labels=None,
             hide_color=0,

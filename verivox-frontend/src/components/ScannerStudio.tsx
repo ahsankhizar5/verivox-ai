@@ -56,6 +56,8 @@ interface ScanResultData {
   audioCategory: string;
   categoryBadge: string;
   captureMode: 'microphone' | 'screen_audio' | 'file_upload';
+  engineMode?: 'wav2vec2' | 'aasist' | 'ensemble';
+  engineLabel?: string;
   upstreamStatus?: 'cloud_ensemble' | 'biometric_fallback';
   summary: string;
   explanation: string;
@@ -92,6 +94,7 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
   onDashboardSaved,
 }) => {
   const [activeTab, setActiveTab] = useState<'microphone' | 'screen_audio' | 'file_upload'>('microphone');
+  const [engineMode, setEngineMode] = useState<'wav2vec2' | 'aasist' | 'ensemble'>('wav2vec2');
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [spectrumBars, setSpectrumBars] = useState<number[]>(
@@ -391,6 +394,7 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
       const formData = new FormData();
       formData.append('file', wavFile);
       formData.append('captureMode', captureType);
+      formData.append('engineMode', engineMode);
       if (features) {
         formData.append('features', JSON.stringify(features));
         formData.append('duration', String(features.durationSeconds));
@@ -621,7 +625,7 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
     doc.setFontSize(8);
     doc.setTextColor(130, 135, 150);
     doc.text(
-      'VeriVox Inc. (verivox.studio) | Wav2Vec2-XLSR + 16 kHz Glottal DSP + LIME Audit Proof',
+      'VeriVox Open Voice Forensics (verivox.studio) | AASIST-X 759K + Pretrained Wav2Vec2 + 16 kHz DSP + LIME',
       W / 2,
       287,
       { align: 'center' }
@@ -642,7 +646,7 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
         <div className="flex items-center gap-2.5">
           <span className="w-2 h-2 rounded-full bg-[var(--vvx-coral)]" />
           <span className="font-mono text-xs text-[var(--vvx-text)] font-semibold">
-            Live Voice Scanner (16 kHz PCM + Wav2Vec2 + LIME)
+            Live Voice Scanner (16 kHz PCM + Dual Engine + LIME)
           </span>
         </div>
 
@@ -694,6 +698,47 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
             <Upload className="w-3.5 h-3.5" />
             <span>Upload File</span>
           </button>
+        </div>
+      </div>
+
+      {/* Engine Selector Bar: v2.2 Real-Time vs v1.0 Paper Model vs Dual Ensemble */}
+      <div className="px-5 sm:px-7 py-3 border-b border-[var(--vvx-border)] bg-[var(--vvx-bg)]/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div className="flex items-center gap-2 text-xs text-[var(--vvx-muted)]">
+          <Cpu className="w-3.5 h-3.5 text-[var(--vvx-coral)]" />
+          <span className="font-mono">Inference Engine:</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Inference engine mode">
+          {[
+            {
+              id: 'wav2vec2' as const,
+              label: 'v2.2 Real-Time (Wav2Vec2 + DSP)',
+              hint: 'Fast pretrained Wav2Vec2 + 16 kHz glottal DSP',
+            },
+            {
+              id: 'aasist' as const,
+              label: 'v1.0 Paper Model (AASIST-X 759K)',
+              hint: '0.497% EER ASVspoof 2019 LA checkpoint',
+            },
+            {
+              id: 'ensemble' as const,
+              label: 'Dual Ensemble',
+              hint: 'Combines AASIST-X 759K with Wav2Vec2 + DSP',
+            },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              title={opt.hint}
+              onClick={() => setEngineMode(opt.id)}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-mono font-semibold border transition-colors ${
+                engineMode === opt.id
+                  ? 'bg-[var(--vvx-crimson-soft)] border-[var(--vvx-crimson)] text-white'
+                  : 'bg-[var(--vvx-bg)] border-[var(--vvx-border-strong)] text-[var(--vvx-muted)] hover:text-[var(--vvx-text)]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -912,6 +957,11 @@ export const ScannerStudio: React.FC<ScannerStudioProps> = ({
                     <span className="font-mono text-xs text-[var(--vvx-text)] font-semibold">
                       {(scanResult.confidence * 100).toFixed(1)}% Confidence
                     </span>
+                    {scanResult.engineLabel && (
+                      <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-[var(--vvx-bg)]/80 border border-white/10 text-[var(--vvx-coral)]">
+                        {scanResult.engineLabel}
+                      </span>
+                    )}
                   </div>
                   <h3 className="text-xl sm:text-2xl font-bold text-white">
                     {scanResult.audioCategory}

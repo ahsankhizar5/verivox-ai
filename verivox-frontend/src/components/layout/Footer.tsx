@@ -14,10 +14,10 @@ export const Footer: React.FC = () => {
               <BrandLogo />
             </Link>
             <p className="text-sm text-[var(--vvx-muted)] max-w-md leading-relaxed">
-              Real-time voice authenticity infrastructure for live calls, KYC onboarding, contact centers, and mobile applications.
+              Open voice anti-spoofing research and real-time forensic platform combining AASIST-X (759K), pretrained Wav2Vec2, 16 kHz glottal DSP, and LIME attribution.
             </p>
             <p className="text-xs font-mono text-[var(--vvx-subtle)]">
-              Wav2Vec2-XLSR + 16 kHz Glottal DSP + 8-Window LIME Attribution
+              v1.0 AASIST-X (0.497% EER) + v2.2 Real-Time Edge &amp; LIME Platform
             </p>
           </div>
 
@@ -35,8 +35,8 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
-                <Link href="/pricing" className="hover:text-[var(--vvx-text)] transition-colors">
-                  Pricing
+                <Link href="/#deployments" className="hover:text-[var(--vvx-text)] transition-colors">
+                  Deployment Modes
                 </Link>
               </li>
               <li>
@@ -73,26 +73,41 @@ export const Footer: React.FC = () => {
           </div>
 
           <div className="md:col-span-3 space-y-2.5">
-            <div className="text-xs font-semibold text-[var(--vvx-text)]">Company</div>
+            <div className="text-xs font-semibold text-[var(--vvx-text)]">Open Artifacts</div>
             <ul className="space-y-2 text-sm">
               <li>
-                <Link href="/about" className="hover:text-[var(--vvx-text)] transition-colors">
-                  About VeriVox
-                </Link>
+                <a
+                  href="https://github.com/ahsankhizar5/verivox-ai"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-[var(--vvx-text)] transition-colors"
+                >
+                  GitHub Monorepo
+                </a>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-[var(--vvx-text)] transition-colors">
-                  Contact Sales
-                </Link>
+                <a
+                  href="https://huggingface.co/ahsankhizar/verivox-aasist-x"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-[var(--vvx-text)] transition-colors"
+                >
+                  Hugging Face Weights
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://www.kaggle.com/models/ahsankhizar1/verivox-aasist-x"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-[var(--vvx-text)] transition-colors"
+                >
+                  Kaggle Model Hub
+                </a>
               </li>
               <li>
                 <Link href="/privacy" className="hover:text-[var(--vvx-text)] transition-colors">
                   Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className="hover:text-[var(--vvx-text)] transition-colors">
-                  Terms of Service
                 </Link>
               </li>
             </ul>
@@ -101,8 +116,8 @@ export const Footer: React.FC = () => {
 
         <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--vvx-subtle)]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-[var(--vvx-text)]">VeriVox Inc.</span>
-            <span>Real-Time Voice Authenticity Infrastructure ({currentYear})</span>
+            <span className="font-semibold text-[var(--vvx-text)]">VeriVox Open Platform</span>
+            <span>Applied Voice Anti-Spoofing Research &amp; Forensics ({currentYear})</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
             <Link href="/enterprise" className="hover:text-[var(--vvx-text)] transition-colors">

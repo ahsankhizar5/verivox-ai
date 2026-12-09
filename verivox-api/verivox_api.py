@@ -20,7 +20,7 @@ import secrets
 from contextlib import asynccontextmanager
 from typing import Dict, Optional
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, Header, status, Depends, Request
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Header, status, Depends, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from dotenv import load_dotenv
@@ -364,10 +364,10 @@ async def save_upload_to_temp(file: UploadFile) -> tuple[str, dict]:
         raise HTTPException(status_code=500, detail="Failed to process uploaded file.")
 
 
-async def run_analyzer_job(job_fn, tmp_path: str, upload_debug: dict):
+async def run_analyzer_job(job_fn, tmp_path: str, upload_debug: dict, *job_args):
     loop = asyncio.get_running_loop()
     try:
-        return await loop.run_in_executor(None, job_fn, tmp_path)
+        return await loop.run_in_executor(None, job_fn, tmp_path, *job_args)
     except ValueError as e:
         logger.warning("Analysis rejected uploaded audio: %s upload=%s", e, upload_debug)
         raise HTTPException(status_code=400, detail=str(e))
@@ -389,14 +389,17 @@ def verify_api_key(x_api_key: Optional[str] = Header(default=None, alias="X-API-
 
 @app.post("/analyze")
 async def analyze(
+    request: Request,
     file: UploadFile = File(...),
+    engine_mode: Optional[str] = Form(default=None),
     _auth: None = Depends(verify_api_key),
 ):
     upload_debug = {}
+    selected_engine = engine_mode or request.query_params.get("engine_mode")
     try:
         tmp_path, upload_debug = await save_upload_to_temp(file)
         analyzer: VeriVoxLimeAnalyzer = app.state.analyzer
-        result = await run_analyzer_job(analyzer.analyze, tmp_path, upload_debug)
+        result = await run_analyzer_job(analyzer.analyze, tmp_path, upload_debug, selected_engine)
     except HTTPException as e:
         return error_response(e.status_code, str(e.detail), upload_debug)
     except Exception as e:
@@ -444,14 +447,17 @@ async def analyze(
 
 @app.post("/predict")
 async def predict(
+    request: Request,
     file: UploadFile = File(...),
+    engine_mode: Optional[str] = Form(default=None),
     _auth: None = Depends(verify_api_key),
 ):
     upload_debug = {}
+    selected_engine = engine_mode or request.query_params.get("engine_mode")
     try:
         tmp_path, upload_debug = await save_upload_to_temp(file)
         analyzer: VeriVoxLimeAnalyzer = app.state.analyzer
-        result = await run_analyzer_job(analyzer.predict, tmp_path, upload_debug)
+        result = await run_analyzer_job(analyzer.predict, tmp_path, upload_debug, selected_engine)
     except HTTPException as e:
         return error_response(e.status_code, str(e.detail), upload_debug)
     except Exception as e:
@@ -460,10 +466,12 @@ async def predict(
 
     confidence_fields = build_confidence_fields(result)
 
+    audio_debug = result.get("audio_debug") or {}
     response = {
         "spoof_score": result.get("spoof_score"),
         "bonafide_score": result.get("bonafide_score"),
         "predicted_label": result.get("predicted_label"),
+        "engine_used": audio_debug.get("selection_mode"),
         **confidence_fields,
     }
     if any(response.get(key) is None for key in ("spoof_score", "bonafide_score", "predicted_label", "is_uncertain")):
